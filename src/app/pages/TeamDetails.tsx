@@ -1,6 +1,6 @@
 ﻿import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
-  MapPin, Users, User, Building2, Clock,
+  MapPin, User, Building2, Clock,
   ArrowLeft, Heart, RefreshCw, Target,
   Calendar, ExternalLink, AlertTriangle,
   ChevronLeft, ChevronRight, Image as ImageIcon,
@@ -111,7 +111,7 @@ export function TeamDetails() {
   const activeImage = allImages[galleryIndex] ?? allImages[0];
   const churchName  = isPopulatedChurch(team.churchId) ? team.churchId.name : '';
   const leader      = isPopulatedLeader(team.leaderId) ? team.leaderId : null;
-  const memberCount = team.memberCount ?? 0;
+
   const category    = team.category || team.type || 'Team';
   const tags        = team.tags ?? [];
   const focus       = team.metadata?.focus ?? [];
@@ -185,10 +185,6 @@ export function TeamDetails() {
                   <Building2 className="w-4 h-4" /><span>{churchName}</span>
                 </div>
               )}
-              <div className="flex items-center gap-2">
-                <Users className="w-4 h-4" />
-                <span>{memberCount} {memberCount === 1 ? 'member' : 'members'}</span>
-              </div>
               {team.location && (
                 <div className="flex items-center gap-2">
                   <MapPin className="w-4 h-4" /><span>{team.location}</span>
@@ -356,13 +352,6 @@ export function TeamDetails() {
                       )}
                     </div>
                   )}
-                  <div>
-                    <div className="flex items-center gap-2 text-gray-400 mb-0.5">
-                      <Users className="w-4 h-4" />
-                      <span className="text-xs uppercase tracking-wide">Members</span>
-                    </div>
-                    <p className="text-[#1F2937] font-medium text-sm">{memberCount} {memberCount === 1 ? 'member' : 'members'}</p>
-                  </div>
                   {meetingSchedule && (
                     <div>
                       <div className="flex items-center gap-2 text-gray-400 mb-0.5">
