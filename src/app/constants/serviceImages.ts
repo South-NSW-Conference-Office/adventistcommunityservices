@@ -88,6 +88,17 @@ export const SERVICE_IMAGE_OVERRIDES: Record<string, ServiceImageOverride> = {
       '/images/services/bowral-yard-work-5-group.jpg',
     ],
   },
+  // Lawn Care — Wagga Wagga ACS Team
+  '6aceed40a33aa5e5946da07f': {
+    url: '/images/services/wagga-wagga-lawn-care.jpg',
+    position: '50% 40%',
+  },
+  // Wagga Wagga Crew — Wagga Wagga ACS Team (yard work crew)
+  '6acf1444a33aa5e5946dacb8': {
+    url: '/images/services/wagga-wagga-crew.jpg',
+    position: '50% 40%',
+    gallery: ['/images/services/wagga-wagga-crew-group.jpg'],
+  },
   // Food Pantry — Queanbeyan ACS Team
   // (note: a second "Food Pantry" exists under Bathurst — different service id)
   '6a50b1b821e0d200e99e567a': {
