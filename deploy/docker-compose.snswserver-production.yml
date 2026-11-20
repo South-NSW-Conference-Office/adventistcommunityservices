@@ -1,3 +1,6 @@
+# REFERENCE COPY. The live file is root-owned on snswserver at
+# /etc/site-pull/acs-website/docker-compose.yml (pull-based deploy, 2026-11-20).
+# Changing it is a server step (sudo), then `sudo site-pull acs-website`.
 # =============================================================================
 # adventistcommunityservices (public website) — PRODUCTION docker-compose for
 # the **snswserver** host (Debian 13, linux/amd64, public IP). Deployed
