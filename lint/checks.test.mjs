@@ -38,6 +38,23 @@ describe('spa-fallback', () => {
   });
 });
 
+describe('www-redirect', () => {
+  const hosts = 'communityservices.org.au,www.communityservices.org.au';
+  const compose = (list) => `environment:\n  - VIRTUAL_HOST=${list}\n  - LETSENCRYPT_HOST=${list}\n`;
+  const nginx = 'server {\n  if ($host = www.communityservices.org.au) {\n    return 301 https://communityservices.org.au$request_uri;\n  }\n}\n';
+  const file = 'deploy/docker-compose.snswserver-production.yml';
+
+  it('passes when the server answers www and redirects it', () => {
+    assert.deepEqual(run('www-redirect', makeRepo({ [file]: compose(hosts), 'nginx.conf': nginx })), []);
+  });
+  it('fails when the compose file leaves out www (503 on 2026-12-11)', () => {
+    assert.equal(run('www-redirect', makeRepo({ [file]: compose('communityservices.org.au'), 'nginx.conf': nginx })).length, 2);
+  });
+  it('fails when nginx.conf does not redirect www', () => {
+    assert.equal(run('www-redirect', makeRepo({ [file]: compose(hosts), 'nginx.conf': 'server { listen 80; }' })).length, 1);
+  });
+});
+
 describe('tests-tracked', () => {
   const gitRepo = (gitignore) => {
     const root = makeRepo({ '.gitignore': gitignore });
