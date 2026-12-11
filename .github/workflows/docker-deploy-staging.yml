@@ -1,12 +1,19 @@
 name: Build and Deploy Docker (Staging)
 
+# DEPLOY (since 2026-12-11): pull-based for :staging-new. CI only builds and pushes
+# the image. GitHub rings snswserver's doorbell when it is published, and site-pull
+# restarts the site (hourly timer as backup). CI has no server access.
+# Live compose/env: root-owned on snswserver in /etc/site-pull/acs-website-staging/
+# (repo copies under deploy/ are reference only).
+#
+
 # Two image variants are built because VITE_API_URL is baked in at build time
 # and the two hosts point at different backends:
 #   :staging      -> old kylevps API URL, deployed to kylevps (legacy, kept
 #                     running in parallel per user request; unchanged from
 #                     before this migration)
 #   :staging-new  -> new staging-api.communityservices.org.au (morpheus, via
-#                     the snswserver proxy), deployed to snswserver
+#                     the snswserver proxy), pulled by snswserver
 # Remove the legacy build/deploy jobs once kylevps is decommissioned.
 
 on:
@@ -103,48 +110,6 @@ jobs:
           labels: ${{ steps.meta-legacy.outputs.labels }}
           cache-from: type=gha,scope=legacy
           cache-to: type=gha,scope=legacy,mode=max
-
-  # Migrated 2026-08-17 from Genesis (kylevps) to snswserver, over SSH
-  # (mirrors morpheustools' deploy-frontend job — no self-hosted runner on
-  # snswserver).
-  deploy:
-    runs-on: ubuntu-latest
-    needs: build-and-push
-    concurrency:
-      group: deploy-acs-website-staging-snswserver
-      cancel-in-progress: false
-
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Copy compose file to server
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: 107.155.65.229
-          username: snswcomms
-          key: ${{ secrets.SNSW_SSH_KEY }}
-          source: deploy/docker-compose.snswserver.yml
-          target: /opt/acs-website-staging/
-
-      - name: Pull and restart on server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: 107.155.65.229
-          username: snswcomms
-          key: ${{ secrets.SNSW_SSH_KEY }}
-          envs: GHCR_TOKEN,GHCR_USER
-          script: |
-            cd /opt/acs-website-staging
-            mv deploy/docker-compose.snswserver.yml docker-compose.yml
-            rmdir deploy 2>/dev/null || true
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            docker compose pull
-            docker compose up -d --remove-orphans
-            docker image prune -f
-        env:
-          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GHCR_USER: ${{ github.actor }}
 
   # Original deploy target, kept running in parallel as a fallback until DNS
   # cuts over to the new infra — remove this job (and build-and-push-legacy

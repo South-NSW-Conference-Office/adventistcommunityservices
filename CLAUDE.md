@@ -8,8 +8,10 @@ Vite + React + TypeScript. Every page is open to visitors; nobody signs in to re
 - Branch from `staging` in your own worktree and open the PR into `staging`. Merge your own PR
   when `Guards` and `CI tests` are green and nothing is running on `staging`
   (`gh run list --branch staging --status in_progress`). Every merge redeploys the staging site.
-- `main` is production. Only Bem releases it: one PR from `staging` into `main`, which he
-  approves. Never push to `main` or merge into it yourself.
+- `main` is production. `.github/workflows/release.yml` releases it on weekdays at 12:30 and
+  17:30 Sydney: it opens one `release/auto-*` PR from the newest green `staging` commit, and
+  GitHub merges it when `Guards` and `CI tests` pass. A failed release opens a "Release is
+  blocked" issue; fix it on `staging`. Never push to `main` or merge into it yourself.
 - Since 2026-12-11. Before that, PRs went straight into `main` and `staging` fell three months
   behind. If `staging` ever lacks a commit that is on `main`, merge `main` into `staging` first
   (a merge commit, never a force push).
