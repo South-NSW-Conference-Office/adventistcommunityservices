@@ -5,7 +5,6 @@ import { About } from './pages/About';
 import { Contact } from './pages/Contact';
 import { Services } from './pages/Services';
 import { ServiceDetails } from './pages/ServiceDetails';
-import { Churches } from './pages/Churches';
 import { ChurchDetails } from './pages/ChurchDetails';
 import { Fellowship } from './pages/Fellowship';
 import { Teams } from './pages/Teams';

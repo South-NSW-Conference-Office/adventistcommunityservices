@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ServiceLocation, ServiceCapacity, ServiceImage } from '../types/service.types';
 import { getServiceImage, getServiceImagePosition } from '../constants/serviceImages';
+import { joinPlace } from '../utils/place';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 
@@ -19,10 +20,8 @@ function formatLocation(locations?: ServiceLocation[]): string {
   if (!locations || locations.length === 0) return 'Location TBA';
   const loc = locations[0];
   if (loc.address) {
-    const { suburb, state } = loc.address;
-    if (suburb && state) return `${suburb}, ${state}`;
-    if (suburb) return suburb;
-    if (state) return state;
+    const place = joinPlace(loc.address.suburb, loc.address.state);
+    if (place) return place;
   }
   return loc.label || 'Location TBA';
 }
@@ -56,6 +55,7 @@ export function ServiceCard({ id, name, descriptionShort, locations, primaryImag
           alt={name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
           style={{ objectPosition: imagePosition }}
+          onError={(e) => { (e.target as HTMLImageElement).src = DEFAULT_SERVICE_IMAGE; }}
         />
       </div>
 

@@ -4,10 +4,11 @@ import { ServiceCard } from '../components/ServiceCard';
 import { Search, RefreshCw } from 'lucide-react';
 import { SERVICE_CATEGORIES as SERVICE_TYPES } from '../constants/categories';
 import { useServices } from '../hooks/useServices';
+import type { Service } from '../types/service.types';
 import { useCMSPage } from '../hooks/useCMSContent';
 
 
-function getTeamName(service: any): string {
+function getTeamName(service: Service): string {
   if (service.teamId?.name) return service.teamId.name;
   if (service.churchId?.name) return service.churchId.name;
   return '';

@@ -88,6 +88,43 @@ export const SERVICE_IMAGE_OVERRIDES: Record<string, ServiceImageOverride> = {
       '/images/services/bowral-yard-work-5-group.jpg',
     ],
   },
+  // Lawn Care — Wagga Wagga ACS Team
+  '6aceed40a33aa5e5946da07f': {
+    url: '/images/services/wagga-wagga-lawn-care.jpg',
+    position: '50% 40%',
+  },
+  // Wagga Wagga Crew — Wagga Wagga ACS Team (yard work crew)
+  '6acf1444a33aa5e5946dacb8': {
+    url: '/images/services/wagga-wagga-crew.jpg',
+    position: '50% 40%',
+    gallery: ['/images/services/wagga-wagga-crew-group.jpg'],
+  },
+  // English Classes — Canberra National Team
+  '6a506fef21e0d200e99e3529': { url: '/images/services/stock-english-classes.jpg' },
+  // Interior household cleaning — Canberra National Team
+  '6a5070a021e0d200e99e35ca': { url: '/images/services/stock-interior-cleaning.jpg' },
+  // Health Program — Canberra National Team
+  '6a50726e21e0d200e99e36f0': { url: '/images/services/stock-health-program.jpg' },
+  // Food Pantry — Bathurst Team
+  '6a507fed21e0d200e99e3b1b': { url: '/images/services/stock-food-pantry.jpg' },
+  // Odd Jobs — Bowral Team
+  '6a50a5d221e0d200e99e448a': { url: '/images/services/stock-odd-jobs.jpg' },
+  // Home Help — Bowral Team
+  '6a50a72e21e0d200e99e4690': { url: '/images/services/stock-home-help.jpg' },
+  // Community Yard Cleans — Dubbo Team
+  '6a50a99021e0d200e99e4862': { url: '/images/services/stock-yard-cleans-1.jpg' },
+  // Rubbish Disposal — Dubbo Team
+  '6a50aaa421e0d200e99e4acb': { url: '/images/services/stock-rubbish-disposal.jpg' },
+  // Lawn Care (Overgrown Residents in Housing) — Dubbo Team
+  '6a50ab8921e0d200e99e4bd2': { url: '/images/services/stock-lawn-care.jpg' },
+  // Yard Clean-ups — Griffith Team
+  '6a50ad1021e0d200e99e4dfc': { url: '/images/services/stock-yard-cleans-2.jpg' },
+  // Rubbish Removal — Griffith Team
+  '6a50ad4b21e0d200e99e4f07': { url: '/images/services/stock-rubbish-removal.jpg' },
+  // Pastoral Care — Griffith Team
+  '6a50adc021e0d200e99e507e': { url: '/images/services/stock-pastoral-care.jpg' },
+  // Kids Club — Tumbarumba Team
+  '6acf0c17a33aa5e5946da7df': { url: '/images/services/stock-kids-club.jpg' },
   // Food Pantry — Queanbeyan ACS Team
   // (note: a second "Food Pantry" exists under Bathurst — different service id)
   '6a50b1b821e0d200e99e567a': {

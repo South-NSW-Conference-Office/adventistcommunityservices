@@ -1,0 +1,76 @@
+# Unit tests (vitest) and the production build. This does not deploy. The `CI tests` job at
+# the end is the one to make a required check: it always reports.
+# Runs on every PR into staging or main, on every push to them (each merge), and by hand
+# (Run workflow). Draft PRs skip the suite, and `CI tests` fails with "Not tested yet":
+# marking the PR ready (`gh pr ready`) runs it once on the same commit, so a green left over
+# from the draft can never let it merge untested. Guards still run on drafts.
+# Where jobs run: the repository variable CI_RUNNER. Set to ["self-hosted","morpheus-ci"],
+# they run on morpheus at no Actions cost; unset, on GitHub's machines. PR code runs there,
+# so this file never uses secrets or deploys (lint/checks.mjs ci-runner-safe).
+# A red run after a merge opens a "<branch> is red" issue (red-alert.yml).
+name: CI tests
+
+on:
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  push:
+    branches: [staging, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to a PR replaces that PR's old run. A run after a merge always finishes.
+concurrency:
+  group: test-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+jobs:
+  tests:
+    name: CI tests (unit tests and build)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # GitHub's cache never downloads on morpheus and stalls the job, so only on GitHub.
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}
+      - run: npm ci
+      - run: npm test
+      - name: Production build
+        run: npm run build
+        env:
+          # A placeholder, never a real address: the build only bakes it into the files.
+          VITE_API_URL: https://api.example.invalid
+
+  ci:
+    name: CI tests
+    needs: tests
+    # Always runs, so the required check always reports. A skipped job counts as passed
+    # for branch protection, so this job must never be skipped.
+    if: ${{ always() }}
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 5
+    steps:
+      - name: All suites passed
+        env:
+          DRAFT: ${{ github.event.pull_request.draft }}
+          TESTS: ${{ needs.tests.result }}
+        run: |
+          if [ "$DRAFT" = "true" ]; then
+            echo "::error::Not tested yet: mark the PR ready (gh pr ready) and the suite runs once."
+            exit 1
+          fi
+          if [ "$TESTS" = "cancelled" ]; then
+            echo "::error::The tests were cancelled, not failed (usually a newer push replaced this run). Re-run it if you need a result."
+            exit 1
+          fi
+          if [ "$TESTS" != "success" ]; then
+            echo "::error::Unit tests or the build failed (result: $TESTS). Open the 'CI tests (unit tests and build)' job."
+            exit 1
+          fi
+          echo "Unit tests and the production build passed."

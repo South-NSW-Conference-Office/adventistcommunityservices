@@ -43,7 +43,8 @@ export function Teams(): JSX.Element {
   const { churches: allChurches } = usePublicChurches();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  const [selectedChurch, setSelectedChurch] = useState('All Locations');
+  // A fellowship card links here as /teams?church=<name> to open on that church.
+  const [selectedChurch, setSelectedChurch] = useState(searchParams.get('church') || 'All Locations');
   const [selectedCategory, setSelectedCategory] = useState('All Categories');
   const [searchQuery, setSearchQuery] = useState('');
 

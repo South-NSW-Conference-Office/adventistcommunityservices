@@ -1,4 +1,4 @@
-import { MapPin, Users, Building2 } from 'lucide-react';
+import { MapPin, Building2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { Team } from '../types/team.types';
 import { getTeamCardImage, getTeamImagePosition } from '../constants/teamImages';
@@ -31,7 +31,7 @@ function getChurchName(churchId: Team['churchId']): string {
 export function TeamCard({ team }: TeamCardProps) {
   const category = team.category || team.type || 'Team';
   const churchName = getChurchName(team.churchId);
-  const memberCount = team.memberCount ?? 0;
+
   const imageUrl = team.banner?.url || team.profilePhoto?.url || getTeamCardImage(team._id) || DEFAULT_TEAM_IMAGE;
   const imagePosition =
     (!team.banner?.url && !team.profilePhoto?.url && getTeamImagePosition(team._id)) || 'center';
@@ -78,12 +78,6 @@ export function TeamCard({ team }: TeamCardProps) {
             {/* Bottom bar */}
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex items-center gap-1 text-white/70">
-                  <Users className="w-3.5 h-3.5" />
-                  <span className="text-white text-xs font-medium">
-                    {memberCount} {memberCount === 1 ? 'member' : 'members'}
-                  </span>
-                </div>
                 {location && (
                   <div className="flex items-center gap-1 text-white/70">
                     <MapPin className="w-3.5 h-3.5" />
