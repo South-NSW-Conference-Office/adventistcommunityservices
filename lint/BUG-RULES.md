@@ -15,7 +15,7 @@ all, and CI runs it on every PR, so a new hit fails before it merges.
 | `lint/checks.mjs` | Checks ESLint can't express: hosting config, `.gitignore`, workflow files. `npm run check`. |
 | `lint/checks.test.mjs` | Each check must fail on a temp folder with its bug and pass on one without. |
 | `eslint-suppressions.json` | Hits that already existed when a rule landed. They are allowed; any new hit fails. |
-| `npm run guards` | lint, typecheck, `node --test lint/`, then `checks.mjs`. CI runs it on every PR (`.github/workflows/guards.yml`). |
+| `npm run guards` | lint, typecheck, the `lint/*.test.mjs` self-tests, then `checks.mjs`. CI runs it on every PR (`.github/workflows/guards.yml`). |
 
 ## The register
 

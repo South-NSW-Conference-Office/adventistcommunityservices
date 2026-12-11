@@ -8,7 +8,7 @@
     "dev": "vite",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
-    "test:guards": "node --test lint/",
+    "test:guards": "node --test \"lint/*.test.mjs\"",
     "check": "node lint/checks.mjs",
     "guards": "npm run lint && npm run typecheck && npm run test:guards && npm run check",
     "test": "vitest run",
