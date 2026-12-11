@@ -1,0 +1,49 @@
+# Opens one "<branch> is red" issue when the CI tests run after a merge to staging or main
+# fails, and comments on it while it stays open. Copy of login-adventistbot's
+# staging-red-alert.yml: there a red staging run once sat unseen for 17 hours.
+# Runs on GitHub's machines only: it writes issues, and PR code runs on morpheus.
+# It never checks out code. A workflow_run workflow starts only from the default branch
+# (main), so this works once it has reached main.
+name: red-alert
+
+on:
+  workflow_run:
+    workflows: [CI tests]
+    types: [completed]
+    branches: [staging, main]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: red-alert
+  cancel-in-progress: false
+
+jobs:
+  open-issue:
+    name: Open or update the "branch is red" issue
+    if: >-
+      ${{ github.event.workflow_run.event == 'push'
+      && github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          title="$BRANCH is red"
+          message="CI tests failed on $BRANCH after this merge: ${TITLE} (${COMMIT:0:8}). Run: ${RUN_URL}"
+          issue=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$message"
+            exit 0
+          fi
+          gh issue create --title "$title" --body "$message
+
+          Whoever's merge broke it fixes it with a new PR that says \`Closes #<this issue>\`. Until then, merge only that fix. If the run failed on a known flaky test, re-run it and close this issue once it is green."
