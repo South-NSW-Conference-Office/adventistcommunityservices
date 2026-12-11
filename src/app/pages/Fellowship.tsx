@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, MapPin, UtensilsCrossed, Heart, Users, Clock, ExternalLink } from 'lucide-react';
 import { API_BASE_URL } from '../services/config';
 import { getChurchImage, getChurchImagePosition } from '../constants/churchImages';
+import { joinPlace } from '../utils/place';
 
 // Rotating default images for communities that have no photo
 const DEFAULT_IMAGES = [
@@ -192,7 +193,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
 
             <p className="text-white/70 text-xs flex items-center gap-1 mb-2">
               <MapPin className="w-3 h-3 flex-shrink-0" />
-              {community.city}, {community.state}
+              {joinPlace(community.city, community.state)}
             </p>
 
             {/* Quick info */}
