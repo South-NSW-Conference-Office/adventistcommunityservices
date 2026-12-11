@@ -17,6 +17,7 @@ import { Preview } from './pages/Preview';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { EditModeProvider } from './contexts/EditModeContext';
 import { EditModeFloatingButton, EditModeSaveBar } from './components/editable';
+import { ScrollToTop } from './components/ScrollToTop';
 import { Toaster } from './components/ui/sonner';
 import { Loader2 } from 'lucide-react';
 
@@ -25,6 +26,7 @@ function AppContent() {
 
   return (
     <div className="min-h-screen bg-white">
+      <ScrollToTop />
       <Header onLogout={logout} isAuthenticated={isAuthenticated} />
 
       <Routes>
@@ -72,17 +74,24 @@ function AppContent() {
             <div>
               <h3 className="text-white font-semibold mb-4">Services</h3>
               <ul className="space-y-2 text-sm">
-                <li><a href="/services?type=op_shop" className="text-gray-400 hover:text-[#F44314] transition-colors">Op Shops</a></li>
+                <li><a href="/services?type=yard_work" className="text-gray-400 hover:text-[#F44314] transition-colors">Yard Work</a></li>
+                <li><a href="/services?type=odd_jobs" className="text-gray-400 hover:text-[#F44314] transition-colors">Odd Jobs</a></li>
                 <li><a href="/services?type=food_pantry" className="text-gray-400 hover:text-[#F44314] transition-colors">Food Pantry</a></li>
-                <li><a href="/services?type=counseling_service" className="text-gray-400 hover:text-[#F44314] transition-colors">Counseling</a></li>
-                <li><a href="/services?type=disaster_response" className="text-gray-400 hover:text-[#F44314] transition-colors">Disaster Response</a></li>
-                <li><a href="/services?type=emergency_shelter" className="text-gray-400 hover:text-[#F44314] transition-colors">Emergency Shelter</a></li>
+                <li><a href="/services?type=lawn_care" className="text-gray-400 hover:text-[#F44314] transition-colors">Lawn Care</a></li>
+                <li><a href="/services?type=op_shop" className="text-gray-400 hover:text-[#F44314] transition-colors">Op Shops</a></li>
               </ul>
             </div>
             <div>
               <h3 className="text-white font-semibold mb-4">Contact</h3>
               <ul className="space-y-2 text-sm text-gray-400">
-                <li>acs@adventist.org.au</li>
+                <li>
+                  <a
+                    href="mailto:snswfinance@adventist.bot"
+                    className="hover:text-[#F44314] transition-colors"
+                  >
+                    snswfinance@adventist.bot
+                  </a>
+                </li>
                 <li>Monday – Friday: 9am – 5pm</li>
               </ul>
             </div>

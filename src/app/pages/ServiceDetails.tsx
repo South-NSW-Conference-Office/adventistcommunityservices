@@ -5,6 +5,7 @@ import { useServiceDetail, useServices } from '../hooks/useServices';
 import { ServiceRequestBanner } from '../components/ServiceRequestBanner';
 import type { ServiceLocation, ServiceCapacity, ServiceScheduling } from '../types/service.types';
 import { getServiceImage, getServiceImagePosition, getServiceGallery } from '../constants/serviceImages';
+import { getServiceCoordinates } from '../constants/coordinateOverrides';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -85,7 +86,12 @@ export function ServiceDetails() {
   }
 
   const imageUrl = service.primaryImage?.url || getServiceImage(service._id) || DEFAULT_SERVICE_IMAGE;
-  const imagePosition = (!service.primaryImage?.url && getServiceImagePosition(service._id)) || 'center';
+  // An uploaded image carries the framing chosen in the admin panel. Records saved
+  // before that control existed have no focalY and fall back to 50 — the plain centre
+  // crop they already had. The local override map applies only when nothing is uploaded.
+  const imagePosition = service.primaryImage?.url
+    ? `center ${service.primaryImage.focalY ?? 50}%`
+    : (getServiceImagePosition(service._id) || 'center');
   const address = formatAddress(service.locations);
   const locationShort = formatLocationShort(service.locations);
   const capacityText = formatCapacity(service.capacity);
@@ -104,14 +110,43 @@ export function ServiceDetails() {
     : (service.primaryImage?.url ? [] : getServiceGallery(service._id).map(g => ({ url: g.url, alt: service.name, position: g.position || 'center' })));
   const allImages = [{ url: imageUrl, alt: service.name, position: imagePosition }, ...galleryImages];
 
+  // Whether this service has any photo of its own, from either source.
+  //
+  // The prompts below used to ask only whether the *database* fields were empty, while
+  // the carousel above renders local overrides too — so every service whose photos come
+  // from constants/serviceImages.ts displayed its gallery and, directly underneath, a
+  // message saying it had no photos. imageUrl falls back to a stock Unsplash photo, so
+  // "is the hero the default?" is the question that actually distinguishes them.
+  const hasOwnPhotos = imageUrl !== DEFAULT_SERVICE_IMAGE || galleryImages.length > 0;
+
   const loc = service.locations?.[0];
-  const coords = loc?.coordinates;
+  // A pin entered through the admin always wins; the local override only fills the gap
+  // while no record has coordinates. See constants/coordinateOverrides.ts — temporary.
+  const coords = loc?.coordinates ?? getServiceCoordinates(service._id);
+  // Include the street when there is one. It was dropped here, so a service with a
+  // full address still got a suburb-level pin. Most records have no street today —
+  // that is a data gap, not a code one — but the ones that do should be precise.
   const mapQuery = coords
     ? `${coords.lat},${coords.lng}`
-    : encodeURIComponent([loc?.address?.suburb, loc?.address?.state, 'Australia'].filter(Boolean).join(', '));
+    : encodeURIComponent(
+        [loc?.address?.street, loc?.address?.suburb, loc?.address?.state, loc?.address?.postcode, 'Australia']
+          .filter(Boolean)
+          .join(', ')
+      );
+  // Google's embed for both branches — it takes coordinates or a text query, and is
+  // what ChurchDetails already uses. Keyless either way.
+  //
+  // The coordinate branch used OpenStreetMap's embed until now. That was dead code —
+  // no record has ever had coordinates — and it turns out not to render at all: the
+  // iframe loads but stays blank, while Google's fills the same slot. Supplying pins
+  // via constants/coordinateOverrides.ts made that branch live for the first time and
+  // exposed it.
+  //
+  // The no-coordinates fallback was previously a fixed bbox spanning roughly Canberra
+  // to Newcastle with no marker — the same view for every service in the state.
   const mapSrc = coords
-    ? `https://www.openstreetmap.org/export/embed.html?bbox=${coords.lng - 0.02},${coords.lat - 0.015},${coords.lng + 0.02},${coords.lat + 0.015}&layer=mapnik&marker=${coords.lat},${coords.lng}`
-    : `https://www.openstreetmap.org/export/embed.html?bbox=148.5,-36.0,152.5,-32.0&layer=mapnik`;
+    ? `https://www.google.com/maps?q=${coords.lat},${coords.lng}&z=16&output=embed`
+    : `https://www.google.com/maps?q=${mapQuery}&z=14&output=embed`;
 
   return (
     <div className="min-h-screen bg-white">
@@ -170,8 +205,8 @@ export function ServiceDetails() {
               </div>
             )}
 
-            {/* Empty gallery prompt */}
-            {gallery.length === 0 && !service.primaryImage?.url && (
+            {/* Empty gallery prompt — only when there is genuinely nothing to show */}
+            {!hasOwnPhotos && (
               <div className="mt-3 bg-gray-50 border border-dashed border-gray-300 rounded-xl p-6 text-center">
                 <ImageIcon className="w-8 h-8 text-gray-300 mx-auto mb-2" />
                 <p className="text-gray-400 text-sm">Add photos so visitors know what to expect</p>
@@ -179,8 +214,10 @@ export function ServiceDetails() {
             )}
           </div>
 
-          {/* Info Panel ΓÇö 2 cols (Google Maps listing style) */}
-          <div className="lg:col-span-2 space-y-6">
+          {/* Info Panel ΓÇö 2 cols (Google Maps listing style).
+              Flex column rather than space-y so the map at the bottom can take the
+              leftover height and finish level with the gallery beside it. */}
+          <div className="lg:col-span-2 flex flex-col gap-6">
             <div>
               <h1 className="text-[#1F2937] text-2xl md:text-3xl font-bold mb-2">{service.name}</h1>
               {teamName && <p className="text-gray-500 text-sm">Provided by <span className="font-medium text-[#1F2937]">{teamName}</span></p>}
@@ -254,9 +291,12 @@ export function ServiceDetails() {
               )}
             </div>
 
-            {/* Mini Map */}
-            <div className="rounded-xl overflow-hidden border border-gray-200">
-              <iframe src={mapSrc} className="w-full h-40 border-0" loading="lazy" title={`Map - ${service.name}`} />
+            {/* Map — grows into whatever height is left in this column so it ends
+                level with the gallery, rather than sitting at a fixed 160px. The
+                min-height matters on mobile, where the columns stack and there is no
+                leftover height to grow into. */}
+            <div className="rounded-xl overflow-hidden border border-gray-200 flex-1 min-h-[200px]">
+              <iframe src={mapSrc} className="w-full h-full border-0" loading="lazy" title={`Map - ${service.name}`} />
             </div>
           </div>
         </div>
@@ -342,7 +382,7 @@ export function ServiceDetails() {
         </div>
 
         {/* Empty state for admins */}
-        {!service.descriptionLong && !service.descriptionShort && tags.length === 0 && gallery.length === 0 && (
+        {!service.descriptionLong && !service.descriptionShort && tags.length === 0 && !hasOwnPhotos && (
           <div className="bg-[#F8F7F5] border border-dashed border-gray-300 rounded-2xl p-10 text-center mb-10">
             <Heart className="w-12 h-12 text-gray-300 mx-auto mb-4" />
             <h3 className="text-[#1F2937] text-xl font-semibold mb-2">This service page is ready to be filled in</h3>

@@ -58,6 +58,7 @@ export function usePublicChurchDetail(id: string | undefined): UsePublicChurchDe
 
   const fetchChurch = useCallback(async () => {
     if (!id) { setLoading(false); return; }
+
     setLoading(true);
     setError(null);
     try {
@@ -157,6 +158,7 @@ export function useChurchDetail(id: string | undefined): UseChurchDetailResult {
 
   const fetchChurch = useCallback(async () => {
     if (!id) { setLoading(false); return; }
+
     setLoading(true);
     setError(null);
     try {
