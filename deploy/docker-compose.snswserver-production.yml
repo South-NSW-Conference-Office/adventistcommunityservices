@@ -25,9 +25,9 @@ services:
     restart: unless-stopped
 
     environment:
-      - VIRTUAL_HOST=communityservices.org.au
+      - VIRTUAL_HOST=communityservices.org.au,www.communityservices.org.au
       - VIRTUAL_PORT=80
-      - LETSENCRYPT_HOST=communityservices.org.au
+      - LETSENCRYPT_HOST=communityservices.org.au,www.communityservices.org.au
 
     expose:
       - "80"
