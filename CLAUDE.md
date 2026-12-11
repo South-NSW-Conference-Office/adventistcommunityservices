@@ -22,8 +22,8 @@ Vite + React + TypeScript. Every page is open to visitors; nobody signs in to re
 2. A bug a person could see in the browser also gets a test (vitest; `msw` mocks the API)
    that fails before the fix and passes after.
 3. Before shipping run `npm run guards`, `npm test` and `npm run build`. All three must pass.
-4. Fix a new lint hit; never add it to `eslint-suppressions.json`. That file only shrinks
-   (`npx eslint . --prune-suppressions` after you fix an old hit).
+4. Fix a new lint hit; never suppress it. The repo has no `eslint-suppressions.json` today;
+   only a new rule's old hits may create it (`lint/BUG-RULES.md`, "Old hits").
 5. Read the API address from `src/app/services/config.ts`. Call the API through
    `src/app/services/api.ts` with its `/public` routes and `false` as the last argument.
 

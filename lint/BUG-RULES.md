@@ -14,7 +14,7 @@ all, and CI runs it on every PR, so a new hit fails before it merges.
 | `lint/rules.test.mjs` | Each rule's before-fix code must fail and its after-fix code must pass. |
 | `lint/checks.mjs` | Checks ESLint can't express: hosting config, `.gitignore`, workflow files. `npm run check`. |
 | `lint/checks.test.mjs` | Each check must fail on a temp folder with its bug and pass on one without. |
-| `eslint-suppressions.json` | Hits that already existed when a rule landed. They are allowed; any new hit fails. |
+| `eslint-suppressions.json` | Hits that already existed when a rule landed. They are allowed; any new hit fails. None today, so the file is absent. |
 | `npm run guards` | lint, typecheck, the `lint/*.test.mjs` self-tests, then `checks.mjs`. CI runs it on every PR (`.github/workflows/guards.yml`). |
 
 ## The register
@@ -22,7 +22,7 @@ all, and CI runs it on every PR, so a new hit fails before it merges.
 | Rule | Bug it stops | Fix commit(s) |
 |---|---|---|
 | `acs/env-from-config` | Fellowship and Contact read `import.meta.env.VITE_API_URL \|\| ''`, so in production they fetched from the website host instead of the API and found nothing. The church map put an unset `VITE_GOOGLE_MAPS_API_KEY` into its embed and broke. Build settings are read only in `src/app/services/config.ts`, which gives each a production default. Five more files fell back to `http://localhost:5000`, so a build without the setting would have called the visitor's own computer; they now import from `config.ts`. | 519b3dc, ecef036 |
-| `acs/public-calls-say-no-auth` | A visitor opening a church page got "No token provided": the page called the login-only `/churches/:id` route, and the api client sends the sign-in token unless told `false`. Every page on this site is public, so every `api.*` call passes `false`. A call only a signed-in editor makes may pass `true` with a disable comment that says why. Old hits: seven `true` calls in `churchesApi.ts` and `teamsApi.ts` that nothing calls. Regression test: `useChurches.test.tsx` "useChurchDetail" (the mock server answers only the public route). | 0544c5d |
+| `acs/public-calls-say-no-auth` | A visitor opening a church page got "No token provided": the page called the login-only `/churches/:id` route, and the api client sends the sign-in token unless told `false`. Every page on this site is public, so every `api.*` call passes `false`. A call only a signed-in editor makes may pass `true` with a disable comment that says why. Its seven old hits were login-only calls in `churchesApi.ts` and `teamsApi.ts` that nothing called; they are deleted, with the unrouted `pages/Churches.tsx` and the hooks and types only they used. Regression test: `useChurches.test.tsx` "useChurchDetail" (the mock server answers only the public route). | 0544c5d |
 | `acs/no-auth-gate-in-app-shell` | The whole public site showed Coming Soon, then a loading spinner, to anyone not signed in, because `App.tsx` returned early on `isAuthenticated` or `loading` from `useAuth()`. Checked in `src/app/App.tsx` only; editor controls may still hide themselves. | 197e6be, 643cdfd |
 | `acs/api-calls-use-base-url` | Clicking a conference that hadn't joined yet posted `{conference, timestamp}` to `/api/contact/conference-interest` on the website's own address. The website host serves only the built pages, no server had that route, and the error was swallowed, so it never recorded a click. The ping is deleted; the invite still opens. A `fetch` whose URL starts with `/api/` is flagged: use `src/app/services/api.ts` or `API_BASE_URL` from `config.ts`. Regression test: `ConferenceMap.test.tsx`. | pending (claude/fix-live-bugs) |
 | `checks.mjs spa-fallback` | Deep links like /fellowship returned 404, because the host had no fallback to `index.html`. With `BrowserRouter`, `nginx.conf` must have `try_files ... /index.html;` and `vercel.json` (if present) must rewrite `/(.*)` to `/index.html`. | e3eb3e4 |
@@ -51,8 +51,6 @@ If a bug can't be caught statically, say so in the PR and add a regression test 
 
 ## Old hits
 
-`eslint-suppressions.json` lists hits that existed when a rule landed. It only shrinks: when you fix one, run `npx eslint . --prune-suppressions` so the count goes down. Never add a new hit to it; fix the code.
+None. Every rule passes on the whole tree, so there is no `eslint-suppressions.json`.
 
-| Rule | Hits | Why it stays |
-|---|---|---|
-| `acs/public-calls-say-no-auth` | 7 (`churchesApi.ts` 5, `teamsApi.ts` 2) | Login-only calls that no page uses. Delete them, or move them to a signed-in tool. |
+If a new rule lands with hits in old code, `npx eslint . --suppress-rule acs/<rule>` creates the file and lists them. List each here with why it stays. The file only shrinks: when you fix one, run `npx eslint . --prune-suppressions` so the count goes down, and delete the file once it is `{}`. Never add a new hit to it; fix the code.
