@@ -1,0 +1,36 @@
+# Fast static checks: the bug rules (lint/BUG-RULES.md), the typecheck, their self-tests
+# and lint/checks.mjs. Seconds, not minutes. Same command as local: `npm run guards`.
+# PRs only, drafts included, so a broken rule shows before anyone marks the PR ready.
+# Runs where the repository variable CI_RUNNER says, like test.yml: on morpheus when set,
+# on GitHub's machines when not. PR code runs there, so this file never uses secrets or
+# write access (lint/checks.mjs ci-runner-safe).
+name: Guards
+
+on:
+  pull_request:
+    branches: [staging, main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+
+# A newer push to the same PR replaces its old run. PR runs only: the author's own branch.
+concurrency:
+  group: guards-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  guards:
+    name: Guards
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          # GitHub's cache never downloads on morpheus and stalls the job, so only on GitHub.
+          cache: ${{ !vars.CI_RUNNER && 'npm' || '' }}
+      # npm ci fails when package-lock.json is out of step with package.json.
+      - run: npm ci
+      - run: npm run guards

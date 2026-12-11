@@ -1,0 +1,171 @@
+// ESLint plugin "acs": each rule stops a bug this site shipped and fixed.
+// The register, and how to add a rule with every bug fix: lint/BUG-RULES.md.
+// eslint.config.js turns the rules on and switches each off in the one file allowed to do it.
+
+const FUNCTION_TYPES = new Set(['FunctionDeclaration', 'FunctionExpression', 'ArrowFunctionExpression']);
+
+// True when `test` holds for `node` or any node inside it, not looking inside nested functions.
+function someNode(node, test) {
+  if (test(node)) return true;
+  if (FUNCTION_TYPES.has(node.type)) return false;
+  return Object.entries(node).some(([key, value]) => {
+    if (key === 'parent') return false;
+    const children = Array.isArray(value) ? value : [value];
+    return children.some((child) => typeof child?.type === 'string' && someNode(child, test));
+  });
+}
+
+const isImportMetaEnv = (node) =>
+  node.type === 'MemberExpression' && node.object.type === 'MetaProperty' && !node.computed && node.property.name === 'env';
+
+const envFromConfig = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'Read VITE_* build settings only in src/app/services/config.ts.',
+      url: 'fix: 519b3dc, ecef036',
+    },
+    messages: {
+      useConfig:
+        'Import API_BASE_URL from src/app/services/config.ts instead of reading import.meta.env.{{name}} here (add an export there for a new setting, with a safe default). A VITE_ value missing at build time is undefined in production: `|| ""` sent visitors\' requests to the website host instead of the API, and an unset map key broke the church map.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      MemberExpression(node) {
+        if (!isImportMetaEnv(node.object)) return;
+        const name = node.computed ? node.property.value : node.property.name;
+        if (typeof name === 'string' && name.startsWith('VITE_')) {
+          context.report({ node, messageId: 'useConfig', data: { name } });
+        }
+      },
+    };
+  },
+};
+
+// Position of the includeAuth argument on the shared client (src/app/services/api.ts).
+const INCLUDE_AUTH_ARG = { get: 1, delete: 1, post: 2, put: 2, patch: 2 };
+
+const publicCallsSayNoAuth = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'Calls through the shared api client pass includeAuth = false, because every page on this site is public.',
+      url: 'fix: 0544c5d',
+    },
+    messages: {
+      passFalse:
+        'Every page on this site is open to visitors. Call the endpoint\'s public route (for example /churches/public/:id) and pass false as includeAuth, the last argument. The client sends the sign-in token by default, and a login-only route answers a visitor with "No token provided". If only a signed-in editor can ever make this call, pass true and disable this rule on the line with the reason.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== 'MemberExpression' || callee.computed) return;
+        if (callee.object.type !== 'Identifier' || callee.object.name !== 'api') return;
+        const index = INCLUDE_AUTH_ARG[callee.property.name];
+        if (index === undefined) return;
+        const flag = node.arguments[index];
+        if (flag?.type === 'Literal' && flag.value === false) return;
+        context.report({ node, messageId: 'passFalse' });
+      },
+    };
+  },
+};
+
+const isUseAuthCall = (node) =>
+  node.type === 'CallExpression' && node.callee.type === 'Identifier' && node.callee.name === 'useAuth';
+
+const noAuthGateInAppShell = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'The app shell renders the routes for every visitor; it never returns early on sign-in state.',
+      url: 'fix: 197e6be, 643cdfd',
+    },
+    messages: {
+      noGate:
+        'Don\'t return early from the app shell on sign-in state ({{name}} from useAuth()). That showed the whole public site as Coming Soon, or a spinner, to everyone not signed in. Render the routes for every visitor, and hide only editor controls inside their own components.',
+    },
+    schema: [],
+  },
+  create(context) {
+    const fromUseAuth = new Set();
+    return {
+      VariableDeclarator(node) {
+        if (!node.init || !isUseAuthCall(node.init)) return;
+        if (node.id.type === 'Identifier') fromUseAuth.add(node.id.name);
+        if (node.id.type !== 'ObjectPattern') return;
+        for (const property of node.id.properties) {
+          if (property.type === 'Property' && property.value.type === 'Identifier') fromUseAuth.add(property.value.name);
+        }
+      },
+      IfStatement(node) {
+        let name = null;
+        someNode(node.test, (child) => {
+          if (isUseAuthCall(child)) name = 'useAuth()';
+          else if (child.type === 'Identifier' && fromUseAuth.has(child.name)) name = child.name;
+          return name !== null;
+        });
+        if (name && someNode(node.consequent, (child) => child.type === 'ReturnStatement')) {
+          context.report({ node, messageId: 'noGate', data: { name } });
+        }
+      },
+    };
+  },
+};
+
+// The fixed start of a fetch URL: a string's value, or a template's text before its first ${...}.
+function staticPrefix(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral') return node.quasis[0].value.cooked ?? '';
+  return null;
+}
+
+const isFetch = (callee) =>
+  (callee.type === 'Identifier' && callee.name === 'fetch') ||
+  (callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property.name === 'fetch' &&
+    callee.object.type === 'Identifier' &&
+    ['window', 'globalThis', 'self'].includes(callee.object.name));
+
+const apiCallsUseBaseUrl = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'fetch() of an /api/ route goes to the API address, not the website host.',
+      url: 'fix: claude/fix-live-bugs',
+    },
+    messages: {
+      useBaseUrl:
+        'fetch("{{url}}") asks the website\'s own host, which serves only the built pages, not the API. Call the shared client in src/app/services/api.ts, or prefix the path with API_BASE_URL from src/app/services/config.ts. The conference map posted to /api/contact/conference-interest this way; no server answered and the error was swallowed, so it never recorded anything.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (!isFetch(node.callee)) return;
+        const url = staticPrefix(node.arguments[0]);
+        if (url !== null && /^\/api(\/|$)/.test(url)) {
+          context.report({ node, messageId: 'useBaseUrl', data: { url } });
+        }
+      },
+    };
+  },
+};
+
+const rules = {
+  'env-from-config': envFromConfig,
+  'public-calls-say-no-auth': publicCallsSayNoAuth,
+  'no-auth-gate-in-app-shell': noAuthGateInAppShell,
+  'api-calls-use-base-url': apiCallsUseBaseUrl,
+};
+
+export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
+
+export const ruleConfig = Object.fromEntries(Object.keys(rules).map((name) => [`acs/${name}`, 'error']));

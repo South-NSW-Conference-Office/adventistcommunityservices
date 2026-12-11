@@ -1,0 +1,100 @@
+# DEPLOY (since 2026-11-20): pull-based. CI only builds and pushes the image.
+# snswserver's root-owned `site-pull` timer checks GHCR every 2 minutes and
+# restarts the site when the floating tag changes. CI has no server access.
+# Live compose/env: root-owned on snswserver in /etc/site-pull/acs-website/
+# (repo copies under deploy/ are reference only). Pin/rollback: put
+# IMAGE_TAG=<tag> in that folder's .env and run `sudo site-pull acs-website`.
+#
+# -----------------------------------------------------------------------------
+# adventistcommunityservices (public website) — CI/CD (Production)
+#
+# Builds a Docker image (VITE_API_URL pointing at api.communityservices.org.au,
+# the live morpheus backend) and deploys it to snswserver as `acs-website`,
+# joining the shared nginx-proxy for communityservices.org.au.
+#
+# THIS IS THE LIVE SITE. DNS for communityservices.org.au points at snswserver
+# (verified 2026-08-20: the live domain serves byte-identical bundles to a
+# Host-header request straight at 107.155.65.229). The Vercel deployment this
+# ran in parallel with no longer owns the domain.
+# -----------------------------------------------------------------------------
+
+name: Build and Deploy Docker (Production)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+# A newer merge waits for a running deploy; it never cancels one halfway
+# (lint/checks.mjs deploy-never-cancels).
+concurrency:
+  group: deploy-production-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: south-nsw-conference-office/adventistcommunityservices
+
+jobs:
+  build-and-push:
+    name: Build & push
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      # Consumed by the deploy job, so both halves reference the same tag by
+      # construction rather than by both happening to format it the same way.
+      image_tag: ${{ steps.imagetag.outputs.tag }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # A tag unique to this commit.
+      #
+      # The deploy previously pulled the floating `production` tag. `docker compose
+      # up -d` compares the image reference it already has against the one in the
+      # compose file, sees the same `:production` string, and can leave the running
+      # container in place — so the old build stayed live while every step of the
+      # workflow reported success. That is how commit 4795ed5 (retiring the static
+      # Wodonga card) deployed green and did not reach the site — the same failure
+      # acs-frontend hit with 45e54a0 and fixed with this exact pattern.
+      - name: Compute immutable image tag
+        id: imagetag
+        run: echo "tag=production-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata for Docker
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=raw,value=production
+            type=raw,value=${{ steps.imagetag.outputs.tag }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          build-args: |
+            VITE_API_URL=https://api.communityservices.org.au
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha,scope=production
+          cache-to: type=gha,scope=production,mode=max

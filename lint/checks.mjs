@@ -1,0 +1,138 @@
+// Checks ESLint can't express: hosting config, .gitignore and workflow files.
+// `node lint/checks.mjs [name...]` runs every check (or the named ones), prints each problem
+// with its fix, and exits 1 on any. Each check's run(repoRoot) returns its problems; empty
+// means it passes. Self-tests: lint/checks.test.mjs. Register: lint/BUG-RULES.md.
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+function readFile(root, file) {
+  const full = path.join(root, file);
+  return existsSync(full) ? readFileSync(full, 'utf8') : null;
+}
+
+function readWorkflows(root) {
+  const dir = path.join(root, '.github/workflows');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => /\.ya?ml$/.test(name))
+    .map((name) => ({ name, text: readFileSync(path.join(dir, name), 'utf8') }));
+}
+
+function checkSpaFallback(root) {
+  if (!readFile(root, 'src/app/App.tsx')?.includes('BrowserRouter')) return [];
+  const problems = [];
+  const nginx = readFile(root, 'nginx.conf');
+  if (nginx === null) problems.push('nginx.conf is missing, so the site image has no fallback for deep links');
+  else if (!/try_files[^;]*\/index\.html\s*;/.test(nginx)) problems.push('nginx.conf has no `try_files ... /index.html;`, so a deep link like /fellowship returns 404');
+  const vercel = readFile(root, 'vercel.json');
+  if (vercel === null) return problems;
+  let rewrites = [];
+  try {
+    rewrites = JSON.parse(vercel).rewrites ?? [];
+  } catch {
+    problems.push('vercel.json is not valid JSON');
+  }
+  if (!rewrites.some((rewrite) => rewrite.source === '/(.*)' && rewrite.destination === '/index.html')) {
+    problems.push('vercel.json does not rewrite /(.*) to /index.html, so a deep link like /fellowship returns 404');
+  }
+  return problems;
+}
+
+// One sample path per place this repo keeps test code.
+const TEST_PATHS = [
+  'src/app/services/__tests__/api.test.ts',
+  'src/app/components/__tests__/Card.test.tsx',
+  'src/app/pages/Home.spec.tsx',
+  'src/test/setup.ts',
+  'src/test/mocks/handlers.ts',
+  'lint/rules.test.mjs',
+];
+
+function checkTestsTracked(root) {
+  const problems = [];
+  for (const file of TEST_PATHS) {
+    const result = spawnSync('git', ['check-ignore', '--no-index', '-q', file], { cwd: root, encoding: 'utf8' });
+    if (result.status === 0) problems.push(`.gitignore hides ${file}, so tests like it never reach git or CI`);
+    else if (result.status !== 1) problems.push(`git check-ignore failed on ${file}: ${result.error?.message ?? result.stderr.trim()}`);
+  }
+  return problems;
+}
+
+function checkDeployNeverCancels(root) {
+  return readWorkflows(root)
+    .filter(({ name, text }) => name.includes('deploy') && /cancel-in-progress:\s*['"]?true\b/.test(text))
+    .map(({ name }) => `.github/workflows/${name} sets cancel-in-progress: true, so a second merge cancels a running deploy halfway`);
+}
+
+// Jobs on the morpheus runner (repository variable CI_RUNNER) run PR code. Only these
+// workflows may send jobs there, and they must hold nothing worth stealing.
+const RUNNER_WORKFLOWS = ['guards.yml', 'test.yml'];
+// Deploy workflows may run on their own self-hosted runners; only the CI runner (PR code) is limited.
+const NAMES_RUNNER = /morpheus-ci|vars\.CI_RUNNER/;
+const RUNNER_FORBIDDEN = [
+  [/secrets\.(?!GITHUB_TOKEN\b)\w+/, 'uses a secret'],
+  [/^\s*environment:/m, 'uses a deploy environment'],
+  [/pull_request_target/, 'runs on pull_request_target, which hands PR code a write token'],
+  [/:\s*write\b/, 'asks for write permission'],
+  [/^\s*cache:\s*['"]?npm\b/m, "turns on GitHub's npm cache, which never downloads on morpheus and stalls the job for 10 minutes"],
+];
+
+function checkCiRunnerSafe(root) {
+  const problems = [];
+  for (const { name, text } of readWorkflows(root)) {
+    const allowed = RUNNER_WORKFLOWS.includes(name);
+    const named = text.match(NAMES_RUNNER);
+    if (named && !allowed) problems.push(`.github/workflows/${name} names the CI runner (${named[0]}); only ${RUNNER_WORKFLOWS.join(' and ')} may run there`);
+    if (!allowed) continue;
+    for (const [pattern, problem] of RUNNER_FORBIDDEN) {
+      const found = text.match(pattern);
+      if (found) problems.push(`.github/workflows/${name} ${problem} (${found[0].trim()}), and its jobs can run on morpheus, where any PR could read it`);
+    }
+  }
+  return problems;
+}
+
+export const CHECKS = [
+  {
+    name: 'spa-fallback',
+    bug: 'Deep links like /fellowship returned 404 (e3eb3e4).',
+    fix: 'nginx.conf needs `location / { try_files $uri $uri/ /index.html; }` and vercel.json `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }`',
+    run: checkSpaFallback,
+  },
+  {
+    name: 'tests-tracked',
+    bug: 'Backend and admin .gitignore listed __tests__/ and *.test.*, so tests never reached git or CI.',
+    fix: 'remove the pattern that matches test files from .gitignore',
+    run: checkTestsTracked,
+  },
+  {
+    name: 'deploy-never-cancels',
+    bug: 'A second merge cancelled a running deploy halfway (2026-11-26).',
+    fix: 'set cancel-in-progress: false, so deploys wait in line',
+    run: checkDeployNeverCancels,
+  },
+  {
+    name: 'ci-runner-safe',
+    bug: 'guards.yml and test.yml can run PR code on morpheus through CI_RUNNER.',
+    fix: 'keep secrets, environments and write access in workflows that run on ubuntu-latest; use cache: ${{ !vars.CI_RUNNER && \'npm\' || \'\' }}',
+    run: checkCiRunnerSafe,
+  },
+];
+
+if (path.basename(process.argv[1] ?? '') === 'checks.mjs') {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const names = process.argv.slice(2);
+  const unknown = names.filter((name) => !CHECKS.some((check) => check.name === name));
+  if (unknown.length) throw new Error(`unknown check: ${unknown.join(', ')}`);
+  let failures = 0;
+  for (const check of CHECKS.filter((each) => !names.length || names.includes(each.name))) {
+    for (const problem of check.run(root)) {
+      console.error(`${check.name}: ${problem}. Fix: ${check.fix}`);
+      failures++;
+    }
+  }
+  if (failures) process.exit(1);
+  console.log(`bug checks passed: ${names.join(', ') || 'all'}`);
+}

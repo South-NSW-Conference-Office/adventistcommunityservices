@@ -1,6 +1,8 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Search, MapPin, UtensilsCrossed, Heart, Users, Clock, ExternalLink } from 'lucide-react';
+import { API_BASE_URL } from '../services/config';
+import { getChurchImage, getChurchImagePosition } from '../constants/churchImages';
 
 // Rotating default images for communities that have no photo
 const DEFAULT_IMAGES = [
@@ -35,9 +37,11 @@ interface ChurchData {
   website: string | null;
   phone: string | null;
   isActive: boolean;
+  lat: number | null;
+  lng: number | null;
 }
 
-interface FellowshipChurch {
+export interface FellowshipChurch {
   id: string;
   name: string;
   city: string;
@@ -54,8 +58,9 @@ interface FellowshipChurch {
   outreachFocus: string[];
   teamCount: number;
   serviceCount: number;
-  address: string | null;
   website: string | null;
+  lat: number | null;
+  lng: number | null;
 }
 
 interface ConferenceInfo {
@@ -92,7 +97,7 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
         name: c.name,
         city: c.city,
         state: c.state,
-        address: c.address,
+        address: c.address || null,
         conference: CONFERENCE_NAMES[c.conference] || c.conference,
         conferenceCode: c.conference,
         conferenceId: c.conference.toLowerCase(),
@@ -104,8 +109,9 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
         outreachFocus: c.outreachFocus,
         teamCount: c.teamCount,
         serviceCount: c.serviceCount,
-        address: c.address || null,
         website: c.website || null,
+        lat: c.lat,
+        lng: c.lng,
       };
     });
 
@@ -119,21 +125,31 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
   return { churches, conferences };
 }
 
-function getStateBadgeColor(state?: string | null): string {
-  switch (state?.toUpperCase()) {
-    case 'ACT': return 'bg-blue-500/20 text-blue-200';
-    case 'VIC': return 'bg-purple-500/20 text-purple-200';
-    default:    return 'bg-white/20 text-white';
-  }
-}
-
 interface CommunityCardProps {
   community: FellowshipChurch;
   imageIndex: number;
 }
 
+// Every card gets a Maps link: exact coordinates when known, then the street
+// address, then a search for the church by name and town.
+function getMapsUrl(community: FellowshipChurch): string {
+  if (community.lat && community.lng) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${community.lat},${community.lng}`;
+  }
+  if (community.address) {
+    return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(community.address)}`;
+  }
+  return `https://www.google.com/maps/search/${encodeURIComponent(`${community.name} ${community.city} ${community.state} Australia`)}`;
+}
+
 function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Element {
-  const imageUrl = DEFAULT_IMAGES[imageIndex % DEFAULT_IMAGES.length];
+  // A church with a real photo uses it; everyone else keeps the rotating stock
+  // default. Note the fallback is keyed on list position, so those images shift
+  // as filters reorder the list — an override pins the photo to the church.
+  const imageUrl =
+    getChurchImage(community.id) || DEFAULT_IMAGES[imageIndex % DEFAULT_IMAGES.length];
+  const imagePosition = getChurchImagePosition(community.id) || 'center';
+  const mapsUrl = getMapsUrl(community);
   const navigate = useNavigate();
 
   const handleCardClick = () => {
@@ -154,6 +170,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
             src={imageUrl}
             alt={community.name}
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            style={{ objectPosition: imagePosition }}
           />
 
           {/* Gradient overlay — bottom-heavy */}
@@ -205,7 +222,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
             <div className="flex items-center gap-2">
               {/* Maps button — always shown */}
               <a
-                href={`https://www.google.com/maps/search/${encodeURIComponent(community.address || `${community.name} ${community.city} ${community.state} Australia`)}`}
+                href={mapsUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={e => e.stopPropagation()}
@@ -254,12 +271,11 @@ export function Fellowship(): JSX.Element {
   useEffect(() => {
     async function fetchData() {
       try {
-        const apiUrl = import.meta.env.VITE_API_URL || '';
-        const res = await fetch(`${apiUrl}/api/public/fellowship`);
+        const res = await fetch(`${API_BASE_URL}/api/public/fellowship`);
         if (res.ok) {
           const data = await res.json();
           if (data.success && data.churches) {
-            setChurches(data.churches);
+            setChurches(data.churches as FellowshipChurch[]);
             setConferences(data.conferences || []);
             return;
           }

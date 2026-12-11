@@ -1,6 +1,7 @@
 import { MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ServiceLocation, ServiceCapacity, ServiceImage } from '../types/service.types';
+import { getServiceImage, getServiceImagePosition } from '../constants/serviceImages';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 
@@ -27,7 +28,14 @@ function formatLocation(locations?: ServiceLocation[]): string {
 }
 
 export function ServiceCard({ id, name, descriptionShort, locations, primaryImage, teamName }: ServiceCardProps) {
-  const imageUrl = primaryImage?.url || DEFAULT_SERVICE_IMAGE;
+  const imageUrl = primaryImage?.url || (id && getServiceImage(id)) || DEFAULT_SERVICE_IMAGE;
+  // An uploaded image carries its own framing, chosen in the admin panel; records
+  // saved before that control existed have no focalY and fall back to 50, the plain
+  // centre crop they were already getting. The local override map only applies when
+  // there is no uploaded image at all.
+  const imagePosition = primaryImage?.url
+    ? `center ${primaryImage.focalY ?? 50}%`
+    : ((id && getServiceImagePosition(id)) || 'center');
   const location = formatLocation(locations);
 
   const content = (
@@ -47,6 +55,8 @@ export function ServiceCard({ id, name, descriptionShort, locations, primaryImag
           src={imageUrl}
           alt={name}
           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+          style={{ objectPosition: imagePosition }}
+          onError={(e) => { (e.target as HTMLImageElement).src = DEFAULT_SERVICE_IMAGE; }}
         />
       </div>
 
