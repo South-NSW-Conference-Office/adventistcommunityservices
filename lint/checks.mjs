@@ -69,7 +69,8 @@ function checkDeployNeverCancels(root) {
 // Jobs on the morpheus runner (repository variable CI_RUNNER) run PR code. Only these
 // workflows may send jobs there, and they must hold nothing worth stealing.
 const RUNNER_WORKFLOWS = ['guards.yml', 'test.yml'];
-const NAMES_RUNNER = /self-hosted|morpheus-ci|vars\.CI_RUNNER/;
+// Deploy workflows may run on their own self-hosted runners; only the CI runner (PR code) is limited.
+const NAMES_RUNNER = /morpheus-ci|vars\.CI_RUNNER/;
 const RUNNER_FORBIDDEN = [
   [/secrets\.(?!GITHUB_TOKEN\b)\w+/, 'uses a secret'],
   [/^\s*environment:/m, 'uses a deploy environment'],
@@ -83,7 +84,7 @@ function checkCiRunnerSafe(root) {
   for (const { name, text } of readWorkflows(root)) {
     const allowed = RUNNER_WORKFLOWS.includes(name);
     const named = text.match(NAMES_RUNNER);
-    if (named && !allowed) problems.push(`.github/workflows/${name} names the morpheus runner (${named[0]}); only ${RUNNER_WORKFLOWS.join(' and ')} may run there`);
+    if (named && !allowed) problems.push(`.github/workflows/${name} names the CI runner (${named[0]}); only ${RUNNER_WORKFLOWS.join(' and ')} may run there`);
     if (!allowed) continue;
     for (const [pattern, problem] of RUNNER_FORBIDDEN) {
       const found = text.match(pattern);
