@@ -3,6 +3,7 @@ import globals from 'globals';
 import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
+import { plugin as acs, ruleConfig as acsRules } from './lint/rules.mjs';
 
 export default tseslint.config(
   { ignores: ['dist', 'node_modules'] },
@@ -33,5 +34,13 @@ export default tseslint.config(
     rules: {
       'react-refresh/only-export-components': 'off',
     },
-  }
+  },
+  // Bug rules: each stops a bug this site shipped and fixed (lint/BUG-RULES.md).
+  { files: ['src/**/*.{ts,tsx}'], plugins: { acs }, rules: acsRules },
+  // The one place each pattern is allowed.
+  { files: ['src/app/services/config.ts'], rules: { 'acs/env-from-config': 'off' } },
+  // The api client's own tests exercise its includeAuth default.
+  { files: ['src/app/services/__tests__/api.test.ts'], rules: { 'acs/public-calls-say-no-auth': 'off' } },
+  // Only the app shell must not gate on sign-in; editor controls may.
+  { files: ['src/**'], ignores: ['src/app/App.tsx'], rules: { 'acs/no-auth-gate-in-app-shell': 'off' } }
 );

@@ -1,0 +1,119 @@
+// Each rule's before-fix code (from its fix commit) must fail, and its after-fix code must pass.
+// Run with `npm run test:guards`.
+import { describe, it } from 'node:test';
+import { RuleTester } from 'eslint';
+import tseslint from 'typescript-eslint';
+import { plugin } from './rules.mjs';
+
+RuleTester.describe = describe;
+RuleTester.it = it;
+RuleTester.itOnly = it.only;
+
+const tester = new RuleTester({
+  languageOptions: {
+    parser: tseslint.parser,
+    ecmaVersion: 'latest',
+    sourceType: 'module',
+    parserOptions: { ecmaFeatures: { jsx: true } },
+  },
+});
+const tsx = (code) => ({ code, filename: 'Page.tsx' });
+
+// 519b3dc: Contact and Fellowship fetched relative to the website host.
+// ecef036 / 519b3dc: the church map read an unset Google Maps key.
+tester.run('env-from-config', plugin.rules['env-from-config'], {
+  invalid: [
+    {
+      ...tsx("const apiUrl = import.meta.env.VITE_API_URL || '';\nfetch(`${apiUrl}/api/public/fellowship`);"),
+      errors: [{ messageId: 'useConfig' }],
+    },
+    {
+      ...tsx('const map = <iframe src={`https://www.google.com/maps/embed/v1/place?key=${import.meta.env.VITE_GOOGLE_MAPS_API_KEY}&q=x`} />;'),
+      errors: [{ messageId: 'useConfig' }],
+    },
+    {
+      ...tsx("const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:5000';"),
+      errors: [{ messageId: 'useConfig' }],
+    },
+  ],
+  valid: [
+    tsx("import { API_BASE_URL } from '../services/config';\nfetch(`${API_BASE_URL}/api/public/fellowship`);"),
+    tsx("const map = <iframe src={`https://www.google.com/maps?q=${lat},${lng}&z=15&output=embed`} />;"),
+    tsx("if (import.meta.env.DEV) console.log('debug');"),
+  ],
+});
+
+// 0544c5d: ChurchDetails called the login-only church route, so visitors got "No token provided".
+tester.run('public-calls-say-no-auth', plugin.rules['public-calls-say-no-auth'], {
+  invalid: [
+    { ...tsx('const getChurchById = (id: string) => api.get<Church>(`/churches/${id}`, true);'), errors: [{ messageId: 'passFalse' }] },
+    { ...tsx('const getChurch = (id: string) => api.get<Church>(`/churches/public/${id}`);'), errors: [{ messageId: 'passFalse' }] },
+    { ...tsx("api.post('/contact/submit', data);"), errors: [{ messageId: 'passFalse' }] },
+    { ...tsx("api.delete('/remove/1', includeAuth);"), errors: [{ messageId: 'passFalse' }] },
+  ],
+  valid: [
+    tsx('const getPublicChurchById = (id: string) => api.get<Church>(`/churches/public/${id}`, false);'),
+    tsx("api.post<{ message: string }, ContactFormData>('/contact/submit', data, false);"),
+    tsx("api.put('/update/1', { name: 'x' }, false);"),
+    tsx("searchParams.get('type');"),
+  ],
+});
+
+// 197e6be, 643cdfd: the app shell showed Coming Soon / a spinner to everyone not signed in.
+tester.run('no-auth-gate-in-app-shell', plugin.rules['no-auth-gate-in-app-shell'], {
+  invalid: [
+    {
+      ...tsx(`function AppContent() {
+  const { isAuthenticated, loading, logout } = useAuth();
+  if (loading) {
+    return <div><Loader2 /><p>Loading...</p></div>;
+  }
+  if (!isAuthenticated) {
+    return (
+      <Routes>
+        <Route path="/preview/:token" element={<Preview />} />
+        <Route path="*" element={<ComingSoon />} />
+      </Routes>
+    );
+  }
+  return <Routes><Route path="/" element={<Home />} /></Routes>;
+}`),
+      errors: [{ messageId: 'noGate' }, { messageId: 'noGate' }],
+    },
+    {
+      ...tsx('function AppContent() {\n  const auth = useAuth();\n  if (!auth.user) return <ComingSoon />;\n  return <Home />;\n}'),
+      errors: [{ messageId: 'noGate' }],
+    },
+  ],
+  valid: [
+    tsx(`function AppContent() {
+  const { isAuthenticated, logout } = useAuth();
+  return (
+    <div>
+      <Header onLogout={logout} isAuthenticated={isAuthenticated} />
+      <Routes><Route path="/" element={<Home />} /></Routes>
+    </div>
+  );
+}`),
+    tsx('function AppContent() {\n  const { logout } = useAuth();\n  const items = [1].map((n) => { if (n) return n; return 0; });\n  if (items.length === 0) return null;\n  return <Header onLogout={logout} />;\n}'),
+  ],
+});
+
+// claude/fix-live-bugs: the conference map posted to /api/... on the website host, which has no API.
+tester.run('api-calls-use-base-url', plugin.rules['api-calls-use-base-url'], {
+  invalid: [
+    {
+      ...tsx("await fetch('/api/contact/conference-interest', { method: 'POST', body: JSON.stringify({ conference: code }) });"),
+      errors: [{ messageId: 'useBaseUrl' }],
+    },
+    { ...tsx('fetch(`/api/public/fellowship?page=${page}`);'), errors: [{ messageId: 'useBaseUrl' }] },
+    { ...tsx('window.fetch(`/api${path}`);'), errors: [{ messageId: 'useBaseUrl' }] },
+  ],
+  valid: [
+    tsx("import { API_BASE_URL } from '../services/config';\nfetch(`${API_BASE_URL}/api/public/fellowship`);"),
+    tsx("api.post<{ message: string }, ContactFormData>('/contact/submit', data, false);"),
+    tsx("fetch('/images/logo.svg');"),
+    tsx('fetch(url, config);'),
+    tsx("fetch('/apidocs.json');"),
+  ],
+});

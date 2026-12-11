@@ -1,0 +1,60 @@
+# Sends staging to production with no person in the loop (Bem, 2026-12-11).
+# On weekdays at 12:30 and 17:30 Sydney (summer time; an hour earlier in winter),
+# and on "Run workflow", scripts/release-to-main.mjs takes the newest staging
+# commit whose "CI tests" passed and opens one release PR into main with
+# auto-merge on. GitHub merges it when "Guards" and "CI tests" pass, and that
+# merge starts the production deploy. A failed release is replaced by a newer
+# green staging commit, or opens a "Release is blocked" issue.
+#
+# RELEASE_TOKEN is a fine-grained token of Bem's account, limited to the ACS
+# repos: Contents, Pull requests, Issues and Workflows read/write. A PR or merge
+# made with the built-in token would not start the checks or the deploy. It runs
+# on GitHub's machines and only from main: a schedule always runs there, and
+# "Run workflow" on another branch must not release that branch's copy of this script.
+name: release
+
+on:
+  schedule:
+    - cron: "30 1 * * 1-5"
+    - cron: "30 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Send green staging to production
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the release token is set
+        env:
+          RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+        run: |
+          if [ -z "$RELEASE_TOKEN" ]; then
+            echo "::error::The RELEASE_TOKEN secret is missing, so nothing can be released. See the top of .github/workflows/release.yml."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_TOKEN }}
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: node scripts/release-to-main.mjs
