@@ -3,7 +3,16 @@
 The public site for Adventist Community Services (communityservices.org.au).
 Vite + React + TypeScript. Every page is open to visitors; nobody signs in to read it.
 
-Branch flow: see the parent folder CLAUDE.md.
+## Branch flow
+
+- Branch from `staging` in your own worktree and open the PR into `staging`. Merge your own PR
+  when `Guards` and `CI tests` are green and nothing is running on `staging`
+  (`gh run list --branch staging --status in_progress`). Every merge redeploys the staging site.
+- `main` is production. Only Bem releases it: one PR from `staging` into `main`, which he
+  approves. Never push to `main` or merge into it yourself.
+- Since 2026-12-11. Before that, PRs went straight into `main` and `staging` fell three months
+  behind. If `staging` ever lacks a commit that is on `main`, merge `main` into `staging` first
+  (a merge commit, never a force push).
 
 ## Rules
 
