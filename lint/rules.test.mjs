@@ -132,3 +132,21 @@ tester.run("no-jsx-comma-join", plugin.rules["no-jsx-comma-join"], {
     tsx("const A = ({ c }) => <p>{c.name}, welcome</p>;"),
   ],
 });
+
+// fix/auth-logout: with "remember me" unticked the sign-in token still went to localStorage.
+tester.run('token-storage-follows-remember-me', plugin.rules['token-storage-follows-remember-me'], {
+  invalid: [
+    {
+      ...tsx('class AuthService {\n  static setToken(token: string): void {\n    localStorage.setItem(this.TOKEN_KEY, token);\n  }\n}'),
+      errors: [{ messageId: 'followRememberMe' }],
+    },
+    { ...tsx("localStorage.setItem('acs_token', data.token);"), errors: [{ messageId: 'followRememberMe' }] },
+    { ...tsx('window.sessionStorage.setItem(TOKEN_KEY, token);'), errors: [{ messageId: 'followRememberMe' }] },
+  ],
+  valid: [
+    tsx('(remember ? localStorage : sessionStorage).setItem(this.TOKEN_KEY, token);'),
+    tsx("AuthService.setToken(data.token, credentials.rememberMe === true);"),
+    tsx("localStorage.setItem('userPermissions', JSON.stringify(permissions));"),
+    tsx("localStorage.getItem('acs_token');"),
+  ],
+});

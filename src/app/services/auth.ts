@@ -32,8 +32,9 @@ interface ForgotPasswordResponse {
 }
 
 export class AuthService {
-  private static readonly TOKEN_KEY = 'acs_token';
-  private static readonly REMEMBER_KEY = 'acs_remember';
+  static readonly TOKEN_KEY = 'acs_token';
+  // Older builds wrote this flag next to the token; nothing reads it now, so clearing removes it.
+  private static readonly LEGACY_REMEMBER_KEY = 'acs_remember';
 
   private static getAuthHeaders(token?: string): HeadersInit {
     const headers: HeadersInit = {
@@ -65,14 +66,8 @@ export class AuthService {
         throw new Error(data.err || data.message || 'Login failed');
       }
 
-      // Store token and remember preference
       if (data.data?.token) {
-        this.setToken(data.data.token);
-        if (credentials.rememberMe) {
-          localStorage.setItem(this.REMEMBER_KEY, 'true');
-        } else {
-          localStorage.removeItem(this.REMEMBER_KEY);
-        }
+        this.setToken(data.data.token, credentials.rememberMe === true);
       }
 
       return data;
@@ -185,25 +180,43 @@ export class AuthService {
     }
   }
 
-  static setToken(token: string): void {
-    localStorage.setItem(this.TOKEN_KEY, token);
+  // "Remember me" keeps the token in localStorage, which outlives the browser.
+  // Without it the token goes in sessionStorage, which the browser drops when the session ends.
+  static setToken(token: string, remember: boolean): void {
+    this.removeToken();
+    (remember ? localStorage : sessionStorage).setItem(this.TOKEN_KEY, token);
   }
 
   static getToken(): string | null {
-    return localStorage.getItem(this.TOKEN_KEY);
+    return sessionStorage.getItem(this.TOKEN_KEY) ?? localStorage.getItem(this.TOKEN_KEY);
   }
 
   static removeToken(): void {
+    sessionStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.TOKEN_KEY);
-    localStorage.removeItem(this.REMEMBER_KEY);
+    localStorage.removeItem(this.LEGACY_REMEMBER_KEY);
   }
 
   static isAuthenticated(): boolean {
     return !!this.getToken();
   }
 
-  static logout(): void {
+  // Signs out on this device at once, then asks the API to revoke the token so a copy of it
+  // stops working. A failed request (offline, token already expired) never blocks signing out.
+  static async logout(): Promise<void> {
+    const token = this.getToken();
     this.removeToken();
     window.dispatchEvent(new CustomEvent('logout'));
+    if (!token) return;
+
+    try {
+      await fetch(`${API_BASE_URL}/api/auth/logout`, {
+        method: 'POST',
+        headers: this.getAuthHeaders(token),
+        credentials: 'include',
+      });
+    } catch (error) {
+      console.warn('Logout request failed; signed out on this device only:', error);
+    }
   }
 }
