@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { renderHook, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { server } from '../../../test/mocks/server'
-import { usePublicChurches, usePublicChurchDetail } from '../useChurches'
+import { usePublicChurches, usePublicChurchDetail, useChurchDetail } from '../useChurches'
 
 const API = '*' // wildcard host — matches whatever VITE_API_URL is in the env
 
@@ -63,6 +63,7 @@ describe('usePublicChurches', () => {
     await result.current.refetch()
     expect(callCount).toBe(2)
   })
+
 })
 
 describe('usePublicChurchDetail', () => {
@@ -101,4 +102,20 @@ describe('usePublicChurchDetail', () => {
     expect(result.current.error).not.toBeNull()
     expect(result.current.church).toBeNull()
   })
+
+})
+
+// useChurchDetail is the hook ChurchDetails.tsx actually renders with (routed at
+// /churches/:id) — usePublicChurchDetail above is unused dead code that happens to
+// share the same shape.
+describe('useChurchDetail', () => {
+  it('fetches a specific church by ID', async () => {
+    const { result } = renderHook(() => useChurchDetail('church1'))
+
+    await waitFor(() => expect(result.current.loading).toBe(false))
+
+    expect(result.current.church).not.toBeNull()
+    expect(result.current.church?._id).toBe('church1')
+  })
+
 })

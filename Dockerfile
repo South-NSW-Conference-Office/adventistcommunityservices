@@ -3,8 +3,8 @@
 
 FROM node:20-bullseye-slim AS build
 WORKDIR /app
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+COPY package.json ./
+RUN npm install --legacy-peer-deps
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 COPY . .
