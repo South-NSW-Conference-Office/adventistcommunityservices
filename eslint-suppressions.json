@@ -1,0 +1,7 @@
+{
+  "src/app/components/ConferenceMap.tsx": {
+    "react-hooks/purity": {
+      "count": 1
+    }
+  }
+}

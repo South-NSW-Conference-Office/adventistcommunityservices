@@ -41,7 +41,7 @@ interface ChurchData {
   lng: number | null;
 }
 
-interface FellowshipChurch {
+export interface FellowshipChurch {
   id: string;
   name: string;
   city: string;

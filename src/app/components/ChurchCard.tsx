@@ -53,7 +53,7 @@ export function ChurchCard({ church }: ChurchCardProps) {
       <div className="relative h-56 overflow-hidden rounded-t-2xl">
         <img
           src={imageUrl}
-          alt={church.primaryImage?.alt || church.name}
+          alt={church.primaryImage?.alt || church.name || undefined}
           className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>

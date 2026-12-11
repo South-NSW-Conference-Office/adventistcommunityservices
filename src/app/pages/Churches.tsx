@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react';
 import { ChurchCard } from '../components/ChurchCard';
 import { MapPin, Filter, RefreshCw, Search } from 'lucide-react';
-import { useChurches } from '../hooks/useChurches';
+import { usePublicChurches } from '../hooks/useChurches';
 import { useCMSPage } from '../hooks/useCMSContent';
 
 function DecorativeCircles({ showSmallCircles = false }: { showSmallCircles?: boolean }): JSX.Element {
@@ -66,7 +66,7 @@ function StatusCard({ children }: { children: React.ReactNode }): JSX.Element {
 
 export function Churches(): JSX.Element {
   const { getBlock } = useCMSPage('churches');
-  const { churches, loading, error, refetch } = useChurches();
+  const { churches, loading, error, refetch } = usePublicChurches();
   const [selectedState, setSelectedState] = useState('All States');
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -93,9 +93,9 @@ export function Churches(): JSX.Element {
       if (!stateMatch) return false;
       if (!searchQuery) return true;
 
-      const nameMatch = church.name.toLowerCase().includes(searchLower);
+      const nameMatch = church.name?.toLowerCase().includes(searchLower);
       const pastorMatch = church.leadership?.associatePastors?.some((p) =>
-        p.name.toLowerCase().includes(searchLower)
+        p.name?.toLowerCase().includes(searchLower)
       );
       const coordinatorMatch = church.leadership?.acsCoordinator?.name
         ?.toLowerCase()

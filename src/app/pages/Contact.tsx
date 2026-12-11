@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react';
 import { useState, useEffect, FormEvent } from 'react';
 import { contactApi, ContactFormData, VolunteerApplicationData } from '../services/contactApi';
 import { API_BASE_URL } from '../services/config';
+import type { FellowshipChurch } from './Fellowship';
 import { useCMSPage, CMSImage } from '../hooks/useCMSContent';
 import { EditableText, EditableRichText } from '../components/editable';
 
@@ -175,11 +176,11 @@ export function Contact(): JSX.Element {
   useEffect(() => {
     fetch(`${API_BASE_URL}/api/public/fellowship`)
       .then(r => r.json())
-      .then((data: any) => {
+      .then((data: { success?: boolean; churches?: FellowshipChurch[] }) => {
         if (data.success && data.churches) {
           const sorted = data.churches
-            .sort((a: any, b: any) => a.name.localeCompare(b.name))
-            .map((c: any) => ({ id: c.id, name: c.name, conference: c.conferenceCode || c.conference, city: c.city, state: c.state, email: null }));
+            .sort((a, b) => a.name.localeCompare(b.name))
+            .map((c): ChurchTeam => ({ id: c.id, name: c.name, conference: c.conferenceCode || c.conference, city: c.city, state: c.state, email: null }));
           setTeams(sorted);
         }
       })
