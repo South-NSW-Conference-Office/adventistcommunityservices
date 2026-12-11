@@ -150,3 +150,18 @@ tester.run('token-storage-follows-remember-me', plugin.rules['token-storage-foll
     tsx("localStorage.getItem('acs_token');"),
   ],
 });
+
+tester.run('site-page-edits-via-auth', plugin.rules['site-page-edits-via-auth'], {
+  invalid: [
+    {
+      ...tsx("const EDIT_PERMISSION = 'page_content.manage';\nconst canEdit = isAuthenticated && hasPermission(EDIT_PERMISSION);"),
+      errors: [{ messageId: 'useCanChangeSitePages' }],
+    },
+    { ...tsx("if (hasPermission('page_content.manage')) showEditor();"), errors: [{ messageId: 'useCanChangeSitePages' }] },
+    { ...tsx('const can = hasPermission(`page_content.manage`);'), errors: [{ messageId: 'useCanChangeSitePages' }] },
+  ],
+  valid: [
+    tsx('const { isAuthenticated, canChangeSitePages } = useAuth();\nconst canEdit = isAuthenticated && canChangeSitePages;'),
+    tsx("hasPermission('page_content.read');"),
+  ],
+});
