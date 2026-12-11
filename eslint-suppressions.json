@@ -3,5 +3,15 @@
     "react-hooks/purity": {
       "count": 1
     }
+  },
+  "src/app/services/churchesApi.ts": {
+    "acs/public-calls-say-no-auth": {
+      "count": 5
+    }
+  },
+  "src/app/services/teamsApi.ts": {
+    "acs/public-calls-say-no-auth": {
+      "count": 2
+    }
   }
 }
