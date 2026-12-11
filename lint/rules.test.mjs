@@ -117,3 +117,18 @@ tester.run('api-calls-use-base-url', plugin.rules['api-calls-use-base-url'], {
     tsx("fetch('/apidocs.json');"),
   ],
 });
+
+// claude/address-comma: fellowship cards showed ", NSW" for churches with no town.
+tester.run("no-jsx-comma-join", plugin.rules["no-jsx-comma-join"], {
+  invalid: [
+    { ...tsx("const A = ({ c }) => <p>{c.city}, {c.state}</p>;"), errors: [{ messageId: "useJoinPlace" }] },
+    { ...tsx("const A = ({ t }) => <option>{t.name}, {t.state} ({t.conference})</option>;"), errors: [{ messageId: "useJoinPlace" }] },
+    { ...tsx("const A = ({ c }) => <>\n  {c.city},\n  {c.state}\n</>;"), errors: [{ messageId: "useJoinPlace" }] },
+  ],
+  valid: [
+    tsx("const A = ({ c }) => <p>{joinPlace(c.city, c.state)}</p>;"),
+    tsx("const A = ({ c }) => <p>{c.name} ({c.state})</p>;"),
+    tsx("const A = ({ c }) => <p>Hello, {c.name}</p>;"),
+    tsx("const A = ({ c }) => <p>{c.name}, welcome</p>;"),
+  ],
+});

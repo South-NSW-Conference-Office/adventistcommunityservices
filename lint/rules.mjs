@@ -159,11 +159,41 @@ const apiCallsUseBaseUrl = {
   },
 };
 
+const isCommaText = (node) => node?.type === "JSXText" && node.value.trim() === ",";
+const isExpression = (node) => node?.type === "JSXExpressionContainer" && node.expression.type !== "JSXEmptyExpression";
+
+const noJsxCommaJoin = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Places are joined with joinPlace(), not `{a}, {b}` in JSX.",
+      url: "fix: claude/address-comma",
+    },
+    messages: {
+      useJoinPlace:
+        "`{a}, {b}` in JSX prints a stray comma when either value is empty: the fellowship cards showed \", NSW\" for churches with no town. Use joinPlace(a, b) from src/app/utils/place.ts, which skips empty parts.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node) => {
+      const kids = node.children;
+      for (let i = 1; i < kids.length - 1; i += 1) {
+        if (isCommaText(kids[i]) && isExpression(kids[i - 1]) && isExpression(kids[i + 1])) {
+          context.report({ node: kids[i], messageId: "useJoinPlace" });
+        }
+      }
+    };
+    return { JSXElement: check, JSXFragment: check };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
   'no-auth-gate-in-app-shell': noAuthGateInAppShell,
   'api-calls-use-base-url': apiCallsUseBaseUrl,
+  'no-jsx-comma-join': noJsxCommaJoin,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
