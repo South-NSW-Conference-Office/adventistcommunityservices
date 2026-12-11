@@ -26,6 +26,7 @@ all, and CI runs it on every PR, so a new hit fails before it merges.
 | `acs/no-auth-gate-in-app-shell` | The whole public site showed Coming Soon, then a loading spinner, to anyone not signed in, because `App.tsx` returned early on `isAuthenticated` or `loading` from `useAuth()`. Checked in `src/app/App.tsx` only; editor controls may still hide themselves. | 197e6be, 643cdfd |
 | `acs/api-calls-use-base-url` | `ConferenceMap.tsx` posted `{conference, timestamp}` to `/api/contact/conference-interest` on the website's own address when someone clicked a conference that hadn't joined. The website host serves only the built pages, no server had that route, and the error was swallowed, so it could never record a click. The ping was deleted, then the whole component, because no page renders it (the home page uses `InteractiveConferenceMap`). A `fetch` whose URL starts with `/api/` is flagged: use `src/app/services/api.ts` or `API_BASE_URL` from `config.ts`. | pending (claude/fix-live-bugs) |
 | `acs/no-jsx-comma-join` | The fellowship cards printed `{community.city}, {community.state}`, so the 37 or so churches stored with no town showed ", NSW" on the live site. The Contact page's team list had the same `{t.name}, {t.state}`. All four place joins now use `joinPlace()` in `src/app/utils/place.ts`, which skips empty parts (tests in `src/app/utils/__tests__/place.test.ts`). The rule flags `{a}, {b}` in JSX. | pending (claude/address-comma) |
+| `acs/token-storage-follows-remember-me` | With "remember me" unticked, `AuthService.setToken()` still wrote the sign-in token to `localStorage`, so it outlived the browser session. `setToken(token, remember)` now keeps it in `localStorage` only when remember is true and in `sessionStorage` otherwise; `getToken()` reads both, so tokens saved before the fix keep working. The rule flags `localStorage.setItem` or `sessionStorage.setItem` with a token key. Tests are exempt because they seed storage. Regression tests: `auth.test.ts` "remember me decides where the token lives". | pending (fix/auth-logout) |
 | `checks.mjs spa-fallback` | Deep links like /fellowship returned 404, because the host had no fallback to `index.html`. With `BrowserRouter`, `nginx.conf` must have `try_files ... /index.html;` and `vercel.json` (if present) must rewrite `/(.*)` to `/index.html`. | e3eb3e4 |
 | `checks.mjs tests-tracked` | The backend and admin `.gitignore` listed `__tests__/` and `*.test.*`, so their tests never reached git or CI. This repo never had it; the check keeps it that way. | none here |
 | `checks.mjs deploy-never-cancels` | Deploy workflows with `cancel-in-progress: true` let a second merge cancel a running deploy halfway (agents cancelled each other's deploys, 2026-11-26). `docker-deploy-production.yml` had it; now `false`. | pending (claude/guards-ci) |
@@ -36,7 +37,9 @@ all, and CI runs it on every PR, so a new hit fails before it merges.
 
 Bugs no static rule can catch, with the test that covers each.
 
-None yet.
+| Bug | Test | Fix commit |
+|---|---|---|
+| "Log out" only cleared the browser's copy of the sign-in token. It never called `POST /api/auth/logout`, so the API never revoked the token and a copy of it kept working for its full 24 hours. `AuthService.logout()` now clears the token on this device first, then sends the revoke request; a failed request (offline, token already expired) never blocks signing out. No static rule can tell a logout that revokes from one that doesn't. | `auth.test.ts` "AuthService.logout" (the mock API records the revoke request and its Bearer token) | pending (fix/auth-logout) |
 
 ## Adding a rule (do this with every bug fix)
 

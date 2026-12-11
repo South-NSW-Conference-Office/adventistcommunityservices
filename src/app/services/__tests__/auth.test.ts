@@ -7,12 +7,12 @@ const API = '*' // wildcard host — matches whatever VITE_API_URL is in the env
 
 describe('AuthService - token storage', () => {
   beforeEach(() => {
-    localStorage.removeItem('acs_token')
-    localStorage.removeItem('acs_remember')
+    localStorage.clear()
+    sessionStorage.clear()
   })
 
-  it('setToken stores token in localStorage', () => {
-    AuthService.setToken('my-jwt-token')
+  it('setToken with remember stores token in localStorage', () => {
+    AuthService.setToken('my-jwt-token', true)
     expect(localStorage.getItem('acs_token')).toBe('my-jwt-token')
   })
 
@@ -25,17 +25,19 @@ describe('AuthService - token storage', () => {
     expect(AuthService.getToken()).toBeNull()
   })
 
-  it('removeToken clears token and remember-me', () => {
+  it('removeToken clears the token from both stores and the old remember-me flag', () => {
     localStorage.setItem('acs_token', 'x')
+    sessionStorage.setItem('acs_token', 'x')
     localStorage.setItem('acs_remember', 'y')
     AuthService.removeToken()
     expect(localStorage.getItem('acs_token')).toBeNull()
+    expect(sessionStorage.getItem('acs_token')).toBeNull()
     expect(localStorage.getItem('acs_remember')).toBeNull()
   })
 
   it('isAuthenticated reflects token presence', () => {
     expect(AuthService.isAuthenticated()).toBe(false)
-    AuthService.setToken('token')
+    AuthService.setToken('token', false)
     expect(AuthService.isAuthenticated()).toBe(true)
   })
 })

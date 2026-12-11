@@ -82,7 +82,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     // Listen for storage events (other tabs)
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'acs_token') {
+      if (e.key === AuthService.TOKEN_KEY) {
         if (!e.newValue) {
           setUser(null);
         } else {
@@ -132,7 +132,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const logout = () => {
-    AuthService.logout();
+    void AuthService.logout();
     setUser(null);
   };
 

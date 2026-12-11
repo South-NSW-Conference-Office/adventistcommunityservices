@@ -41,6 +41,8 @@ export default tseslint.config(
   { files: ['src/app/services/config.ts'], rules: { 'acs/env-from-config': 'off' } },
   // The api client's own tests exercise its includeAuth default.
   { files: ['src/app/services/__tests__/api.test.ts'], rules: { 'acs/public-calls-say-no-auth': 'off' } },
+  // Tests seed storage directly to model what a browser already holds.
+  { files: ['src/**/__tests__/**'], rules: { 'acs/token-storage-follows-remember-me': 'off' } },
   // Only the app shell must not gate on sign-in; editor controls may.
   { files: ['src/**'], ignores: ['src/app/App.tsx'], rules: { 'acs/no-auth-gate-in-app-shell': 'off' } }
 );

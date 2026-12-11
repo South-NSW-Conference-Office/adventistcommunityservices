@@ -188,12 +188,65 @@ const noJsxCommaJoin = {
   },
 };
 
+const FIXED_STORAGES = new Set(['localStorage', 'sessionStorage']);
+
+// `localStorage` or `sessionStorage`, bare or as `window.` / `globalThis.` / `self.`.
+function fixedStorageName(node) {
+  if (node.type === 'Identifier' && FIXED_STORAGES.has(node.name)) return node.name;
+  if (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object.type === 'Identifier' &&
+    ['window', 'globalThis', 'self'].includes(node.object.name) &&
+    FIXED_STORAGES.has(node.property.name)
+  ) {
+    return node.property.name;
+  }
+  return null;
+}
+
+// A storage key that names the sign-in token: 'acs_token', TOKEN_KEY, this.TOKEN_KEY.
+function namesToken(node) {
+  if (node?.type === 'Literal') return typeof node.value === 'string' && /token/i.test(node.value);
+  if (node?.type === 'Identifier') return /token/i.test(node.name);
+  if (node?.type === 'MemberExpression' && !node.computed) return /token/i.test(node.property.name);
+  return false;
+}
+
+const tokenStorageFollowsRememberMe = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'The sign-in token is stored where "remember me" says, never in a fixed storage.',
+      url: 'fix: fix/auth-logout',
+    },
+    messages: {
+      followRememberMe:
+        '{{storage}}.setItem() saves the sign-in token in the same place whatever "remember me" says. Unticked, the token sat in localStorage and outlived the browser session. Call AuthService.setToken(token, remember) in src/app/services/auth.ts, which keeps it in localStorage only when remember is true and in sessionStorage otherwise.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'setItem') return;
+        const storage = fixedStorageName(callee.object);
+        if (storage && namesToken(node.arguments[0])) {
+          context.report({ node, messageId: 'followRememberMe', data: { storage } });
+        }
+      },
+    };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
   'no-auth-gate-in-app-shell': noAuthGateInAppShell,
   'api-calls-use-base-url': apiCallsUseBaseUrl,
   'no-jsx-comma-join': noJsxCommaJoin,
+  'token-storage-follows-remember-me': tokenStorageFollowsRememberMe,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
