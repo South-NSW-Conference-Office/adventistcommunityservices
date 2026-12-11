@@ -1,5 +1,5 @@
 import { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
-import { AuthService } from '../services/auth';
+import { AuthService, type AuthRole } from '../services/auth';
 
 interface User {
   id: string;
@@ -8,6 +8,7 @@ interface User {
   verified: boolean;
   avatar?: string;
   permissions?: string[];
+  role?: AuthRole | null;
 }
 
 interface AuthContextType {
@@ -18,7 +19,10 @@ interface AuthContextType {
   logout: () => void;
   checkAuth: () => Promise<void>;
   hasPermission: (permission: string) => boolean;
+  canChangeSitePages: boolean;
 }
+
+const SITE_PAGE_LEVELS = new Set(['union', 'conference']);
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -43,6 +47,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser({
           ...result.data.user,
           permissions: result.data.permissions || [],
+          role: result.data.role ?? null,
         });
       } else {
         setUser(null);
@@ -70,6 +75,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
     });
   }, [user?.permissions]);
 
+  // The site's pages are one set for every union, so the API lets a super admin,
+  // or page_content.manage held through a union or conference assignment, change
+  // them (acs-backend routes/admin/page-content.js, changesSitePages). Church
+  // admins hold page_content.manage too. The API sends the permissions and role
+  // of the highest live assignment, so its role level stands in for where the
+  // grant sits.
+  const canChangeSitePages =
+    hasPermission('*') ||
+    (SITE_PAGE_LEVELS.has(user?.role?.level ?? '') && hasPermission('page_content.manage'));
+
   useEffect(() => {
     checkAuth();
 
@@ -82,7 +97,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
     // Listen for storage events (other tabs)
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'acs_token') {
+      if (e.key === AuthService.TOKEN_KEY) {
         if (!e.newValue) {
           setUser(null);
         } else {
@@ -112,6 +127,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         setUser({
           ...result.data.user,
           permissions: result.data.permissions || [],
+          role: result.data.role ?? null,
         });
         return { success: true, message: 'Login successful' };
       }
@@ -132,7 +148,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   };
 
   const logout = () => {
-    AuthService.logout();
+    void AuthService.logout();
     setUser(null);
   };
 
@@ -144,6 +160,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     logout,
     checkAuth,
     hasPermission,
+    canChangeSitePages,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

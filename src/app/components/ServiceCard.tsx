@@ -2,6 +2,7 @@ import { MapPin } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import type { ServiceLocation, ServiceCapacity, ServiceImage } from '../types/service.types';
 import { getServiceImage, getServiceImagePosition } from '../constants/serviceImages';
+import { joinPlace } from '../utils/place';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 
@@ -19,10 +20,8 @@ function formatLocation(locations?: ServiceLocation[]): string {
   if (!locations || locations.length === 0) return 'Location TBA';
   const loc = locations[0];
   if (loc.address) {
-    const { suburb, state } = loc.address;
-    if (suburb && state) return `${suburb}, ${state}`;
-    if (suburb) return suburb;
-    if (state) return state;
+    const place = joinPlace(loc.address.suburb, loc.address.state);
+    if (place) return place;
   }
   return loc.label || 'Location TBA';
 }
@@ -34,7 +33,7 @@ export function ServiceCard({ id, name, descriptionShort, locations, primaryImag
   // centre crop they were already getting. The local override map only applies when
   // there is no uploaded image at all.
   const imagePosition = primaryImage?.url
-    ? `center ${primaryImage.focalY ?? 50}%`
+    ? `${primaryImage.focalX ?? 50}% ${primaryImage.focalY ?? 50}%`
     : ((id && getServiceImagePosition(id)) || 'center');
   const location = formatLocation(locations);
 

@@ -26,17 +26,26 @@ function checkSpaFallback(root) {
   const nginx = readFile(root, 'nginx.conf');
   if (nginx === null) problems.push('nginx.conf is missing, so the site image has no fallback for deep links');
   else if (!/try_files[^;]*\/index\.html\s*;/.test(nginx)) problems.push('nginx.conf has no `try_files ... /index.html;`, so a deep link like /fellowship returns 404');
-  const vercel = readFile(root, 'vercel.json');
-  if (vercel === null) return problems;
-  let rewrites = [];
-  try {
-    rewrites = JSON.parse(vercel).rewrites ?? [];
-  } catch {
-    problems.push('vercel.json is not valid JSON');
+  return problems;
+}
+
+const WWW = 'www.communityservices.org.au';
+const APEX = 'communityservices.org.au';
+
+// Cloudflare (run by SPD) already sends www to snswserver, so www works only if our own
+// server answers for it: the compose file must list it and nginx.conf must redirect it.
+function checkWwwRedirect(root) {
+  const problems = [];
+  const compose = readFile(root, 'deploy/docker-compose.snswserver-production.yml');
+  if (compose !== null) {
+    for (const key of ['VIRTUAL_HOST', 'LETSENCRYPT_HOST']) {
+      const line = compose.match(new RegExp(`${key}=([^\\s"']+)`));
+      if (!line?.[1].split(',').includes(WWW)) problems.push(`deploy/docker-compose.snswserver-production.yml ${key} does not list ${WWW}, so www returns 503`);
+    }
   }
-  if (!rewrites.some((rewrite) => rewrite.source === '/(.*)' && rewrite.destination === '/index.html')) {
-    problems.push('vercel.json does not rewrite /(.*) to /index.html, so a deep link like /fellowship returns 404');
-  }
+  const nginx = readFile(root, 'nginx.conf');
+  const redirect = new RegExp(`if \\(\\$host = ${WWW.replace(/\./g, '\\.')}\\)\\s*\\{\\s*return 301 https://${APEX.replace(/\./g, '\\.')}\\$request_uri;`);
+  if (nginx !== null && !redirect.test(nginx)) problems.push(`nginx.conf does not redirect ${WWW} to https://${APEX}`);
   return problems;
 }
 
@@ -98,8 +107,14 @@ export const CHECKS = [
   {
     name: 'spa-fallback',
     bug: 'Deep links like /fellowship returned 404 (e3eb3e4).',
-    fix: 'nginx.conf needs `location / { try_files $uri $uri/ /index.html; }` and vercel.json `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }`',
+    fix: 'nginx.conf needs `location / { try_files $uri $uri/ /index.html; }`',
     run: checkSpaFallback,
+  },
+  {
+    name: 'www-redirect',
+    bug: 'www.communityservices.org.au returned 503: snswserver did not answer for www (2026-12-11).',
+    fix: 'list www.communityservices.org.au in VIRTUAL_HOST and LETSENCRYPT_HOST, and in nginx.conf: `if ($host = www.communityservices.org.au) { return 301 https://communityservices.org.au$request_uri; }`',
+    run: checkWwwRedirect,
   },
   {
     name: 'tests-tracked',

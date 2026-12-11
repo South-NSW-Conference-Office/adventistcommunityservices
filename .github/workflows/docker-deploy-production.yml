@@ -9,13 +9,12 @@
 # adventistcommunityservices (public website) — CI/CD (Production)
 #
 # Builds a Docker image (VITE_API_URL pointing at api.communityservices.org.au,
-# the live morpheus backend) and deploys it to snswserver as `acs-website`,
+# which forwards to the backend on the Google Cloud VM) and deploys it to snswserver as `acs-website`,
 # joining the shared nginx-proxy for communityservices.org.au.
 #
 # THIS IS THE LIVE SITE. DNS for communityservices.org.au points at snswserver
 # (verified 2026-08-20: the live domain serves byte-identical bundles to a
-# Host-header request straight at 107.155.65.229). The Vercel deployment this
-# ran in parallel with no longer owns the domain.
+# Host-header request straight at 107.155.65.229). Vercel is not used.
 # -----------------------------------------------------------------------------
 
 name: Build and Deploy Docker (Production)

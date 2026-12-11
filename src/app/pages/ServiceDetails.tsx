@@ -6,6 +6,7 @@ import { ServiceRequestBanner } from '../components/ServiceRequestBanner';
 import type { ServiceLocation, ServiceCapacity, ServiceScheduling } from '../types/service.types';
 import { getServiceImage, getServiceImagePosition, getServiceGallery } from '../constants/serviceImages';
 import { getServiceCoordinates } from '../constants/coordinateOverrides';
+import { joinPlace } from '../utils/place';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -18,15 +19,14 @@ function formatAddress(locations?: ServiceLocation[]): string {
   const loc = getFirstLocation(locations);
   if (!loc?.address) return loc?.label || 'Address not available';
   const { street, suburb, state, postcode } = loc.address;
-  return [street, suburb, state, postcode].filter(Boolean).join(', ') || 'Address not available';
+  return joinPlace(street, suburb, state, postcode) || 'Address not available';
 }
 
 function formatLocationShort(locations?: ServiceLocation[]): string {
   const loc = getFirstLocation(locations);
   if (!loc) return 'Location TBA';
   const { suburb, state } = loc.address ?? {};
-  if (suburb && state) return `${suburb}, ${state}`;
-  return suburb || state || loc.label || 'Location TBA';
+  return joinPlace(suburb, state) || loc.label || 'Location TBA';
 }
 
 function formatCapacity(capacity?: ServiceCapacity): string {
@@ -90,7 +90,7 @@ export function ServiceDetails() {
   // before that control existed have no focalY and fall back to 50 — the plain centre
   // crop they already had. The local override map applies only when nothing is uploaded.
   const imagePosition = service.primaryImage?.url
-    ? `center ${service.primaryImage.focalY ?? 50}%`
+    ? `${service.primaryImage.focalX ?? 50}% ${service.primaryImage.focalY ?? 50}%`
     : (getServiceImagePosition(service._id) || 'center');
   const address = formatAddress(service.locations);
   const locationShort = formatLocationShort(service.locations);

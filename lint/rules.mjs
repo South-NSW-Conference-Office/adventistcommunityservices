@@ -159,11 +159,123 @@ const apiCallsUseBaseUrl = {
   },
 };
 
+const isCommaText = (node) => node?.type === "JSXText" && node.value.trim() === ",";
+const isExpression = (node) => node?.type === "JSXExpressionContainer" && node.expression.type !== "JSXEmptyExpression";
+
+const noJsxCommaJoin = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Places are joined with joinPlace(), not `{a}, {b}` in JSX.",
+      url: "fix: claude/address-comma",
+    },
+    messages: {
+      useJoinPlace:
+        "`{a}, {b}` in JSX prints a stray comma when either value is empty: the fellowship cards showed \", NSW\" for churches with no town. Use joinPlace(a, b) from src/app/utils/place.ts, which skips empty parts.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node) => {
+      const kids = node.children;
+      for (let i = 1; i < kids.length - 1; i += 1) {
+        if (isCommaText(kids[i]) && isExpression(kids[i - 1]) && isExpression(kids[i + 1])) {
+          context.report({ node: kids[i], messageId: "useJoinPlace" });
+        }
+      }
+    };
+    return { JSXElement: check, JSXFragment: check };
+  },
+};
+
+const FIXED_STORAGES = new Set(['localStorage', 'sessionStorage']);
+
+// `localStorage` or `sessionStorage`, bare or as `window.` / `globalThis.` / `self.`.
+function fixedStorageName(node) {
+  if (node.type === 'Identifier' && FIXED_STORAGES.has(node.name)) return node.name;
+  if (
+    node.type === 'MemberExpression' &&
+    !node.computed &&
+    node.object.type === 'Identifier' &&
+    ['window', 'globalThis', 'self'].includes(node.object.name) &&
+    FIXED_STORAGES.has(node.property.name)
+  ) {
+    return node.property.name;
+  }
+  return null;
+}
+
+// A storage key that names the sign-in token: 'acs_token', TOKEN_KEY, this.TOKEN_KEY.
+function namesToken(node) {
+  if (node?.type === 'Literal') return typeof node.value === 'string' && /token/i.test(node.value);
+  if (node?.type === 'Identifier') return /token/i.test(node.name);
+  if (node?.type === 'MemberExpression' && !node.computed) return /token/i.test(node.property.name);
+  return false;
+}
+
+const tokenStorageFollowsRememberMe = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'The sign-in token is stored where "remember me" says, never in a fixed storage.',
+      url: 'fix: fix/auth-logout',
+    },
+    messages: {
+      followRememberMe:
+        '{{storage}}.setItem() saves the sign-in token in the same place whatever "remember me" says. Unticked, the token sat in localStorage and outlived the browser session. Call AuthService.setToken(token, remember) in src/app/services/auth.ts, which keeps it in localStorage only when remember is true and in sessionStorage otherwise.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        const { callee } = node;
+        if (callee.type !== 'MemberExpression' || callee.computed || callee.property.name !== 'setItem') return;
+        const storage = fixedStorageName(callee.object);
+        if (storage && namesToken(node.arguments[0])) {
+          context.report({ node, messageId: 'followRememberMe', data: { storage } });
+        }
+      },
+    };
+  },
+};
+
+// page_content.manage alone does not let anyone change the site's pages: church
+// admins hold it too, and the API answers their saves with 403.
+const sitePageEditsViaAuth = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: "Who may change the site's pages is decided once, by canChangeSitePages in AuthContext.",
+      url: 'fix: fix/rbac-ui-gates',
+    },
+    messages: {
+      useCanChangeSitePages:
+        "'page_content.manage' alone does not let someone change the site's pages: church admins hold it, and the API refuses their saves (403 \"Only a union or conference administrator can change site pages\"). Read canChangeSitePages from useAuth() (src/app/contexts/AuthContext.tsx), which also needs a super admin or a union or conference role.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, value) => {
+      if (value === 'page_content.manage') context.report({ node, messageId: 'useCanChangeSitePages' });
+    };
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateLiteral: (node) => {
+        if (node.expressions.length === 0) check(node, node.quasis[0].value.cooked);
+      },
+    };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
   'no-auth-gate-in-app-shell': noAuthGateInAppShell,
   'api-calls-use-base-url': apiCallsUseBaseUrl,
+  'no-jsx-comma-join': noJsxCommaJoin,
+  'token-storage-follows-remember-me': tokenStorageFollowsRememberMe,
+  'site-page-edits-via-auth': sitePageEditsViaAuth,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };

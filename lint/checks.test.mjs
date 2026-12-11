@@ -26,19 +26,32 @@ const run = (name, root) => CHECKS.find((check) => check.name === name).run(root
 describe('spa-fallback', () => {
   const app = { 'src/app/App.tsx': "import { BrowserRouter as Router } from 'react-router-dom';" };
   const nginx = 'server {\n  location / {\n    try_files $uri $uri/ /index.html;\n  }\n}\n';
-  const vercel = JSON.stringify({ rewrites: [{ source: '/(.*)', destination: '/index.html' }] });
 
-  it('passes with both fallbacks', () => {
-    assert.deepEqual(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': nginx, 'vercel.json': vercel })), []);
-  });
-  it('fails when vercel.json has no rewrite (e3eb3e4)', () => {
-    assert.equal(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': nginx, 'vercel.json': '{}' })).length, 1);
+  it('passes when nginx.conf falls back to index.html', () => {
+    assert.deepEqual(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': nginx })), []);
   });
   it('fails when nginx.conf has no try_files to index.html', () => {
     assert.equal(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': 'server { root /usr/share/nginx/html; }' })).length, 1);
   });
   it('fails when nginx.conf is missing', () => {
     assert.equal(run('spa-fallback', makeRepo(app)).length, 1);
+  });
+});
+
+describe('www-redirect', () => {
+  const hosts = 'communityservices.org.au,www.communityservices.org.au';
+  const compose = (list) => `environment:\n  - VIRTUAL_HOST=${list}\n  - LETSENCRYPT_HOST=${list}\n`;
+  const nginx = 'server {\n  if ($host = www.communityservices.org.au) {\n    return 301 https://communityservices.org.au$request_uri;\n  }\n}\n';
+  const file = 'deploy/docker-compose.snswserver-production.yml';
+
+  it('passes when the server answers www and redirects it', () => {
+    assert.deepEqual(run('www-redirect', makeRepo({ [file]: compose(hosts), 'nginx.conf': nginx })), []);
+  });
+  it('fails when the compose file leaves out www (503 on 2026-12-11)', () => {
+    assert.equal(run('www-redirect', makeRepo({ [file]: compose('communityservices.org.au'), 'nginx.conf': nginx })).length, 2);
+  });
+  it('fails when nginx.conf does not redirect www', () => {
+    assert.equal(run('www-redirect', makeRepo({ [file]: compose(hosts), 'nginx.conf': 'server { listen 80; }' })).length, 1);
   });
 });
 

@@ -40,6 +40,7 @@ Vite + React + TypeScript. Every page is open to visitors; nobody signs in to re
 | Every page is public: api calls pass `false` and use `/public` routes | `acs/public-calls-say-no-auth` |
 | The app shell never hides the site behind sign-in | `acs/no-auth-gate-in-app-shell` |
 | `fetch` of an `/api/` route goes to the API address, not the website host | `acs/api-calls-use-base-url` |
+| The sign-in token is stored where "remember me" says | `acs/token-storage-follows-remember-me` |
 | Deep links like /fellowship load, not 404 | `checks.mjs spa-fallback` |
 | `.gitignore` never hides test files | `checks.mjs tests-tracked` |
 | A deploy is never cancelled halfway by the next merge | `checks.mjs deploy-never-cancels` |

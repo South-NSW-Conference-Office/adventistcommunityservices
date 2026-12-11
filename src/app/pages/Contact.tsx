@@ -5,6 +5,7 @@ import { API_BASE_URL } from '../services/config';
 import type { FellowshipChurch } from './Fellowship';
 import { useCMSPage, CMSImage } from '../hooks/useCMSContent';
 import { EditableText, EditableRichText } from '../components/editable';
+import { joinPlace } from '../utils/place';
 
 type FormType = 'contact' | 'volunteer';
 
@@ -461,7 +462,7 @@ export function Contact(): JSX.Element {
                       <option value="">Select a local team or Admin...</option>
                       <option value="admin">Admin — Adventist Community Services</option>
                       {teams.map(t => (
-                        <option key={t.id} value={t.id}>{t.name}, {t.state} ({t.conference})</option>
+                        <option key={t.id} value={t.id}>{joinPlace(t.name, t.state)} ({t.conference})</option>
                       ))}
                     </select>
                   </div>

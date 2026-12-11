@@ -1,8 +1,9 @@
 import { useState, useMemo, useEffect } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { Search, MapPin, UtensilsCrossed, Heart, Users, Clock, ExternalLink } from 'lucide-react';
 import { API_BASE_URL } from '../services/config';
 import { getChurchImage, getChurchImagePosition } from '../constants/churchImages';
+import { joinPlace } from '../utils/place';
 
 // Rotating default images for communities that have no photo
 const DEFAULT_IMAGES = [
@@ -58,6 +59,7 @@ export interface FellowshipChurch {
   outreachFocus: string[];
   teamCount: number;
   serviceCount: number;
+  website: string | null;
   lat: number | null;
   lng: number | null;
 }
@@ -72,12 +74,17 @@ interface ConferenceInfo {
 const CONFERENCE_NAMES: Record<string, string> = {
   SNSW: 'South NSW',
   NNSW: 'North NSW',
-  VIC: 'Victoria',
-  SQ: 'South Queensland',
-  NQ: 'North Queensland',
-  SA: 'South Australia',
-  WA: 'Western Australia',
-  TAS: 'Tasmania',
+  GSYD: 'Greater Sydney',
+  VIC: 'VIC',
+  SQ: 'South QLD',
+  SQLD: 'South QLD',
+  NQ: 'North QLD',
+  SA: 'SA',
+  WA: 'WA',
+  WAC: 'WA',
+  TAS: 'TAS',
+  NAC: 'North Aus',
+  NA: 'North Aus',
 };
 
 function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; conferences: ConferenceInfo[] } {
@@ -91,7 +98,7 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
         name: c.name,
         city: c.city,
         state: c.state,
-        address: c.address,
+        address: c.address || null,
         conference: CONFERENCE_NAMES[c.conference] || c.conference,
         conferenceCode: c.conference,
         conferenceId: c.conference.toLowerCase(),
@@ -103,6 +110,7 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
         outreachFocus: c.outreachFocus,
         teamCount: c.teamCount,
         serviceCount: c.serviceCount,
+        website: c.website || null,
         lat: c.lat,
         lng: c.lng,
       };
@@ -118,27 +126,21 @@ function mapChurchData(raw: ChurchData[]): { churches: FellowshipChurch[]; confe
   return { churches, conferences };
 }
 
-function getStateBadgeColor(state?: string | null): string {
-  switch (state?.toUpperCase()) {
-    case 'ACT': return 'bg-blue-500/20 text-blue-200';
-    case 'VIC': return 'bg-purple-500/20 text-purple-200';
-    default:    return 'bg-white/20 text-white';
-  }
-}
-
 interface CommunityCardProps {
   community: FellowshipChurch;
   imageIndex: number;
 }
 
-function getMapsUrl(community: FellowshipChurch): string | null {
+// Every card gets a Maps link: exact coordinates when known, then the street
+// address, then a search for the church by name and town.
+function getMapsUrl(community: FellowshipChurch): string {
   if (community.lat && community.lng) {
     return `https://www.google.com/maps/dir/?api=1&destination=${community.lat},${community.lng}`;
   }
   if (community.address) {
     return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(community.address)}`;
   }
-  return null;
+  return `https://www.google.com/maps/search/${encodeURIComponent(`${community.name} ${community.city} ${community.state} Australia`)}`;
 }
 
 function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Element {
@@ -149,9 +151,17 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
     getChurchImage(community.id) || DEFAULT_IMAGES[imageIndex % DEFAULT_IMAGES.length];
   const imagePosition = getChurchImagePosition(community.id) || 'center';
   const mapsUrl = getMapsUrl(community);
+  const navigate = useNavigate();
+
+  const handleCardClick = () => {
+    if (community.teamCount > 0) {
+      navigate(`/teams?church=${encodeURIComponent(community.name)}`);
+    }
+    // no teams → click does nothing
+  };
 
   return (
-    <Link to={`/churches/${community.id}`} className="block h-full hover:-translate-y-1 transition-transform duration-200 cursor-pointer">
+    <div onClick={handleCardClick} className={`block h-full transition-transform duration-200 ${community.teamCount > 0 ? 'hover:-translate-y-1 cursor-pointer' : 'cursor-default'}`}>
       {/* Outer card — gray bezel */}
       <div className="rounded-3xl transition-all duration-300 h-full p-3 group" style={{ background: 'linear-gradient(135deg, rgba(255,255,255,0.55) 0%, rgba(255,255,255,0.2) 100%)', backdropFilter: 'blur(20px)', WebkitBackdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.6)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.8), inset 0 -1px 0 rgba(0,0,0,0.04), 0 4px 24px rgba(0,0,0,0.08)' }}>
         {/* Inner image with text overlay */}
@@ -166,15 +176,6 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
 
           {/* Gradient overlay — bottom-heavy */}
           <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-
-          {/* State badge — top right */}
-          {community.state && (
-            <div className="absolute top-3 right-3">
-              <span className={`px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm ${getStateBadgeColor(community.state)}`}>
-                {community.state}
-              </span>
-            </div>
-          )}
 
           {/* Meals badge — top left */}
           {community.hasMeals && (
@@ -192,7 +193,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
 
             <p className="text-white/70 text-xs flex items-center gap-1 mb-2">
               <MapPin className="w-3 h-3 flex-shrink-0" />
-              {community.city}, {community.state}
+              {joinPlace(community.city, community.state)}
             </p>
 
             {/* Quick info */}
@@ -219,38 +220,43 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
             </div>
 
             {/* Bottom bar */}
-            <div className="flex items-center justify-between">
-              {(community.teamCount > 0 || community.serviceCount > 0) && (
-                <span className="text-white/50 text-xs">
-                  {community.teamCount > 0 && `${community.teamCount} team${community.teamCount !== 1 ? 's' : ''}`}
-                  {community.teamCount > 0 && community.serviceCount > 0 && ' · '}
-                  {community.serviceCount > 0 && `${community.serviceCount} service${community.serviceCount !== 1 ? 's' : ''}`}
-                </span>
+            <div className="flex items-center gap-2">
+              {/* Maps button — always shown */}
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={e => e.stopPropagation()}
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white transition-all hover:bg-white/30 active:scale-95"
+                style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', backdropFilter: 'blur(8px)' }}
+              >
+                <MapPin className="w-3 h-3" />
+                Maps
+              </a>
+
+              {/* Website button — only if URL available */}
+              {community.website && (
+                <a
+                  href={community.website.startsWith('http') ? community.website : `https://${community.website}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={e => e.stopPropagation()}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold text-white transition-all hover:bg-white/30 active:scale-95"
+                  style={{ background: 'rgba(255,255,255,0.2)', border: '1px solid rgba(255,255,255,0.35)', backdropFilter: 'blur(8px)' }}
+                >
+                  <ExternalLink className="w-3 h-3" />
+                  Website
+                </a>
               )}
-              <span className="flex items-center gap-2 ml-auto">
-                {mapsUrl && (
-                  <a
-                    href={mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                    className="flex items-center gap-1 text-[#1F2937] text-xs font-semibold px-2.5 py-1.5 rounded-full hover:bg-white/80 transition-colors"
-                    style={{ background: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.8)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9)' }}
-                    title="Open in Google Maps"
-                  >
-                    <MapPin className="w-3 h-3" />
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                )}
-                <span className="text-[#1F2937] text-xs font-semibold px-3 py-1.5 rounded-full" style={{ background: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.8)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9)' }}>
-                  {community.conference}
-                </span>
+
+              <span className="ml-auto text-[#1F2937] text-xs font-semibold px-3 py-1.5 rounded-full flex-shrink-0" style={{ background: 'rgba(255,255,255,0.6)', border: '1px solid rgba(255,255,255,0.8)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.9)' }}>
+                {CONFERENCE_NAMES[community.conferenceCode] || community.conference}
               </span>
             </div>
           </div>
         </div>
       </div>
-    </Link>
+    </div>
   );
 }
 
@@ -396,7 +402,7 @@ export function Fellowship(): JSX.Element {
                     : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
                 }`}
               >
-                {conf.name}
+                {CONFERENCE_NAMES[conf.code] || CONFERENCE_NAMES[conf.name] || conf.code || conf.name}
               </button>
             ))}
 
