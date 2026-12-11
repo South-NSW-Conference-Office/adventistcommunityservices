@@ -6,7 +6,13 @@
   "scripts": {
     "build": "vite build",
     "dev": "vite",
-    "test": "vitest",
+    "lint": "eslint .",
+    "typecheck": "tsc --noEmit",
+    "test:guards": "node --test \"lint/*.test.mjs\"",
+    "check": "node lint/checks.mjs",
+    "guards": "npm run lint && npm run typecheck && npm run test:guards && npm run check",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "test:run": "vitest run",
     "test:ui": "vitest --ui"
   },

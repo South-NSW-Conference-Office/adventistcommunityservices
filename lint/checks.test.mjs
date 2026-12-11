@@ -1,0 +1,96 @@
+// Each check must fail on a folder that has its bug and pass on one without it.
+// Run with `npm run test:guards`.
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { CHECKS } from './checks.mjs';
+
+const folders = [];
+after(() => folders.forEach((folder) => rmSync(folder, { recursive: true, force: true })));
+
+function makeRepo(files) {
+  const root = mkdtempSync(path.join(tmpdir(), 'acs-check-'));
+  folders.push(root);
+  for (const [file, text] of Object.entries(files)) {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), text);
+  }
+  return root;
+}
+
+const run = (name, root) => CHECKS.find((check) => check.name === name).run(root);
+
+describe('spa-fallback', () => {
+  const app = { 'src/app/App.tsx': "import { BrowserRouter as Router } from 'react-router-dom';" };
+  const nginx = 'server {\n  location / {\n    try_files $uri $uri/ /index.html;\n  }\n}\n';
+  const vercel = JSON.stringify({ rewrites: [{ source: '/(.*)', destination: '/index.html' }] });
+
+  it('passes with both fallbacks', () => {
+    assert.deepEqual(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': nginx, 'vercel.json': vercel })), []);
+  });
+  it('fails when vercel.json has no rewrite (e3eb3e4)', () => {
+    assert.equal(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': nginx, 'vercel.json': '{}' })).length, 1);
+  });
+  it('fails when nginx.conf has no try_files to index.html', () => {
+    assert.equal(run('spa-fallback', makeRepo({ ...app, 'nginx.conf': 'server { root /usr/share/nginx/html; }' })).length, 1);
+  });
+  it('fails when nginx.conf is missing', () => {
+    assert.equal(run('spa-fallback', makeRepo(app)).length, 1);
+  });
+});
+
+describe('tests-tracked', () => {
+  const gitRepo = (gitignore) => {
+    const root = makeRepo({ '.gitignore': gitignore });
+    spawnSync('git', ['init', '-q'], { cwd: root });
+    return root;
+  };
+
+  it('passes when .gitignore leaves tests alone', () => {
+    assert.deepEqual(run('tests-tracked', gitRepo('node_modules\ndist\ncoverage\n')), []);
+  });
+  it('fails when .gitignore hides __tests__/ and *.test.* (backend and admin)', () => {
+    const problems = run('tests-tracked', gitRepo('node_modules\n__tests__/\n*.test.*\n'));
+    assert.ok(problems.some((problem) => problem.includes('src/app/services/__tests__/api.test.ts')));
+    assert.ok(problems.some((problem) => problem.includes('lint/rules.test.mjs')));
+  });
+});
+
+describe('deploy-never-cancels', () => {
+  const workflow = (cancel) => `concurrency:\n  group: deploy-production\n  cancel-in-progress: ${cancel}\n`;
+
+  it('passes when deploys wait in line', () => {
+    assert.deepEqual(run('deploy-never-cancels', makeRepo({ '.github/workflows/docker-deploy-production.yml': workflow('false') })), []);
+  });
+  it('fails when a deploy workflow cancels in progress', () => {
+    assert.equal(run('deploy-never-cancels', makeRepo({ '.github/workflows/docker-deploy-production.yml': workflow('true') })).length, 1);
+  });
+  it('leaves PR workflows alone', () => {
+    assert.deepEqual(run('deploy-never-cancels', makeRepo({ '.github/workflows/guards.yml': workflow('true') })), []);
+  });
+});
+
+describe('ci-runner-safe', () => {
+  const job = (extra) =>
+    `permissions:\n  contents: read\njobs:\n  tests:\n    runs-on: \${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}\n    steps:\n${extra}`;
+  const check = (files) => run('ci-runner-safe', makeRepo(files));
+
+  it('passes a runner workflow with no secrets or write access', () => {
+    assert.deepEqual(check({ '.github/workflows/test.yml': job("      - run: npm ci\n        env:\n          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}\n") }), []);
+  });
+  it('fails on a secret', () => {
+    assert.equal(check({ '.github/workflows/test.yml': job('      - run: deploy\n        env:\n          KEY: ${{ secrets.DEPLOY_KEY }}\n') }).length, 1);
+  });
+  it('fails on write permission or a deploy environment', () => {
+    assert.equal(check({ '.github/workflows/guards.yml': `${job('      - run: npm ci\n')}    environment: production\npermissions:\n  issues: write\n` }).length, 2);
+  });
+  it("fails on GitHub's npm cache", () => {
+    assert.equal(check({ '.github/workflows/guards.yml': job('      - uses: actions/setup-node@v4\n        with:\n          cache: npm\n') }).length, 1);
+  });
+  it('fails when another workflow names the runner', () => {
+    assert.equal(check({ '.github/workflows/red-alert.yml': job('      - run: echo\n') }).length, 1);
+  });
+});
