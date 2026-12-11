@@ -1,9 +1,4 @@
 {
-  "src/app/components/ConferenceMap.tsx": {
-    "react-hooks/purity": {
-      "count": 1
-    }
-  },
   "src/app/services/churchesApi.ts": {
     "acs/public-calls-say-no-auth": {
       "count": 5

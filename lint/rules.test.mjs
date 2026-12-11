@@ -98,3 +98,22 @@ tester.run('no-auth-gate-in-app-shell', plugin.rules['no-auth-gate-in-app-shell'
     tsx('function AppContent() {\n  const { logout } = useAuth();\n  const items = [1].map((n) => { if (n) return n; return 0; });\n  if (items.length === 0) return null;\n  return <Header onLogout={logout} />;\n}'),
   ],
 });
+
+// claude/fix-live-bugs: the conference map posted to /api/... on the website host, which has no API.
+tester.run('api-calls-use-base-url', plugin.rules['api-calls-use-base-url'], {
+  invalid: [
+    {
+      ...tsx("await fetch('/api/contact/conference-interest', { method: 'POST', body: JSON.stringify({ conference: code }) });"),
+      errors: [{ messageId: 'useBaseUrl' }],
+    },
+    { ...tsx('fetch(`/api/public/fellowship?page=${page}`);'), errors: [{ messageId: 'useBaseUrl' }] },
+    { ...tsx('window.fetch(`/api${path}`);'), errors: [{ messageId: 'useBaseUrl' }] },
+  ],
+  valid: [
+    tsx("import { API_BASE_URL } from '../services/config';\nfetch(`${API_BASE_URL}/api/public/fellowship`);"),
+    tsx("api.post<{ message: string }, ContactFormData>('/contact/submit', data, false);"),
+    tsx("fetch('/images/logo.svg');"),
+    tsx('fetch(url, config);'),
+    tsx("fetch('/apidocs.json');"),
+  ],
+});

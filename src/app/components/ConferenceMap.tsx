@@ -23,7 +23,7 @@ export const ConferenceMap: React.FC<ConferenceMapProps> = ({ className = '' }) 
   const [modalOpen, setModalOpen] = useState(false);
   const [hoveredCode, setHoveredCode] = useState<string | null>(null);
 
-  const handleClick = async (code: string) => {
+  const handleClick = (code: string) => {
     const conference = CONFERENCES.find(c => c.code === code);
     if (!conference) return;
 
@@ -32,13 +32,6 @@ export const ConferenceMap: React.FC<ConferenceMapProps> = ({ className = '' }) 
     } else {
       setSelectedConference(conference);
       setModalOpen(true);
-      try {
-        await fetch('/api/contact/conference-interest', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ conference: code, timestamp: Date.now() }),
-        });
-      } catch { /* silent */ }
     }
   };
 

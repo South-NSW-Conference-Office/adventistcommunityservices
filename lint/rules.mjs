@@ -118,10 +118,52 @@ const noAuthGateInAppShell = {
   },
 };
 
+// The fixed start of a fetch URL: a string's value, or a template's text before its first ${...}.
+function staticPrefix(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value;
+  if (node?.type === 'TemplateLiteral') return node.quasis[0].value.cooked ?? '';
+  return null;
+}
+
+const isFetch = (callee) =>
+  (callee.type === 'Identifier' && callee.name === 'fetch') ||
+  (callee.type === 'MemberExpression' &&
+    !callee.computed &&
+    callee.property.name === 'fetch' &&
+    callee.object.type === 'Identifier' &&
+    ['window', 'globalThis', 'self'].includes(callee.object.name));
+
+const apiCallsUseBaseUrl = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'fetch() of an /api/ route goes to the API address, not the website host.',
+      url: 'fix: claude/fix-live-bugs',
+    },
+    messages: {
+      useBaseUrl:
+        'fetch("{{url}}") asks the website\'s own host, which serves only the built pages, not the API. Call the shared client in src/app/services/api.ts, or prefix the path with API_BASE_URL from src/app/services/config.ts. The conference map posted to /api/contact/conference-interest this way; no server answered and the error was swallowed, so it never recorded anything.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (!isFetch(node.callee)) return;
+        const url = staticPrefix(node.arguments[0]);
+        if (url !== null && /^\/api(\/|$)/.test(url)) {
+          context.report({ node, messageId: 'useBaseUrl', data: { url } });
+        }
+      },
+    };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
   'no-auth-gate-in-app-shell': noAuthGateInAppShell,
+  'api-calls-use-base-url': apiCallsUseBaseUrl,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
