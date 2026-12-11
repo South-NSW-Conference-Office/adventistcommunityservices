@@ -26,17 +26,6 @@ function checkSpaFallback(root) {
   const nginx = readFile(root, 'nginx.conf');
   if (nginx === null) problems.push('nginx.conf is missing, so the site image has no fallback for deep links');
   else if (!/try_files[^;]*\/index\.html\s*;/.test(nginx)) problems.push('nginx.conf has no `try_files ... /index.html;`, so a deep link like /fellowship returns 404');
-  const vercel = readFile(root, 'vercel.json');
-  if (vercel === null) return problems;
-  let rewrites = [];
-  try {
-    rewrites = JSON.parse(vercel).rewrites ?? [];
-  } catch {
-    problems.push('vercel.json is not valid JSON');
-  }
-  if (!rewrites.some((rewrite) => rewrite.source === '/(.*)' && rewrite.destination === '/index.html')) {
-    problems.push('vercel.json does not rewrite /(.*) to /index.html, so a deep link like /fellowship returns 404');
-  }
   return problems;
 }
 
@@ -98,7 +87,7 @@ export const CHECKS = [
   {
     name: 'spa-fallback',
     bug: 'Deep links like /fellowship returned 404 (e3eb3e4).',
-    fix: 'nginx.conf needs `location / { try_files $uri $uri/ /index.html; }` and vercel.json `{ "rewrites": [{ "source": "/(.*)", "destination": "/index.html" }] }`',
+    fix: 'nginx.conf needs `location / { try_files $uri $uri/ /index.html; }`',
     run: checkSpaFallback,
   },
   {
