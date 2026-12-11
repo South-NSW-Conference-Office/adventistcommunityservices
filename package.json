@@ -9,6 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test:guards": "node --test lint/",
+    "check": "node lint/checks.mjs",
+    "guards": "npm run lint && npm run typecheck && npm run test:guards && npm run check",
     "test": "vitest",
     "test:run": "vitest run",
     "test:ui": "vitest --ui"

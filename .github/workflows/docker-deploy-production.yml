@@ -29,9 +29,11 @@ permissions:
   contents: read
   packages: write
 
+# A newer merge waits for a running deploy; it never cancels one halfway
+# (lint/checks.mjs deploy-never-cancels).
 concurrency:
   group: deploy-production-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
