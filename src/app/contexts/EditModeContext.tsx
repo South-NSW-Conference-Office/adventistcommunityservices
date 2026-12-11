@@ -28,23 +28,19 @@ const EditModeContext = createContext<EditModeContextType | undefined>(
   undefined
 );
 
-const EDIT_PERMISSION = 'page_content.manage';
-
 interface EditModeProviderProps {
   children: ReactNode;
 }
 
 export function EditModeProvider({ children }: EditModeProviderProps) {
-  const { isAuthenticated, hasPermission } = useAuth();
+  const { isAuthenticated, canChangeSitePages } = useAuth();
   const [isEditMode, setIsEditMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [pendingChanges, setPendingChanges] = useState<
     Map<string, PendingChange>
   >(new Map());
 
-  const canEdit = useMemo(() => {
-    return isAuthenticated && hasPermission(EDIT_PERMISSION);
-  }, [isAuthenticated, hasPermission]);
+  const canEdit = isAuthenticated && canChangeSitePages;
 
   const hasChanges = useMemo(() => {
     return pendingChanges.size > 0;

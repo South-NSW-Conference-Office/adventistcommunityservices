@@ -14,6 +14,15 @@ interface User {
   avatar?: string;
 }
 
+// The role of the caller's highest live assignment, as /api/auth/signin and
+// /api/auth/is-auth send it. A super admin gets level 'system'.
+export interface AuthRole {
+  id: string;
+  name: string;
+  displayName?: string;
+  level: 'system' | 'union' | 'conference' | 'church' | 'team' | 'service';
+}
+
 interface AuthResponse {
   success: boolean;
   message: string;
@@ -21,6 +30,7 @@ interface AuthResponse {
     user: User;
     token: string;
     permissions?: string[];
+    role?: AuthRole | null;
   };
   err?: string;
 }
@@ -111,6 +121,7 @@ export class AuthService {
         data: {
           user: data.data.user,
           permissions: data.data.permissions,
+          role: data.data.role,
           token,
         },
       };

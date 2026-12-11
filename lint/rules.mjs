@@ -240,6 +240,34 @@ const tokenStorageFollowsRememberMe = {
   },
 };
 
+// page_content.manage alone does not let anyone change the site's pages: church
+// admins hold it too, and the API answers their saves with 403.
+const sitePageEditsViaAuth = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: "Who may change the site's pages is decided once, by canChangeSitePages in AuthContext.",
+      url: 'fix: fix/rbac-ui-gates',
+    },
+    messages: {
+      useCanChangeSitePages:
+        "'page_content.manage' alone does not let someone change the site's pages: church admins hold it, and the API refuses their saves (403 \"Only a union or conference administrator can change site pages\"). Read canChangeSitePages from useAuth() (src/app/contexts/AuthContext.tsx), which also needs a super admin or a union or conference role.",
+    },
+    schema: [],
+  },
+  create(context) {
+    const check = (node, value) => {
+      if (value === 'page_content.manage') context.report({ node, messageId: 'useCanChangeSitePages' });
+    };
+    return {
+      Literal: (node) => check(node, node.value),
+      TemplateLiteral: (node) => {
+        if (node.expressions.length === 0) check(node, node.quasis[0].value.cooked);
+      },
+    };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
@@ -247,6 +275,7 @@ const rules = {
   'api-calls-use-base-url': apiCallsUseBaseUrl,
   'no-jsx-comma-join': noJsxCommaJoin,
   'token-storage-follows-remember-me': tokenStorageFollowsRememberMe,
+  'site-page-edits-via-auth': sitePageEditsViaAuth,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
