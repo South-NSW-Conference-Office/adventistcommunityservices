@@ -41,6 +41,9 @@ env:
 jobs:
   build-and-push:
     name: Build & push
+    # "Run workflow" on another branch must not publish that branch as the
+    # production image (lint/checks.mjs production-from-main).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
