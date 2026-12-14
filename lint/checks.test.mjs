@@ -97,6 +97,12 @@ describe('ci-runner-safe', () => {
   it('fails on a secret', () => {
     assert.equal(check({ '.github/workflows/test.yml': job('      - run: deploy\n        env:\n          KEY: ${{ secrets.DEPLOY_KEY }}\n') }).length, 1);
   });
+  it('fails on a secret in any syntax, and on a variable named like a credential', () => {
+    const leaks = ["${{ secrets['RELEASE_TOKEN'] }}", '${{ toJSON(secrets) }}', '${{ vars.VPS_SSH_KEY }}', "${{ vars['DEPLOY_TOKEN'] }}", '${{ toJSON(vars) }}'];
+    for (const leak of leaks) assert.equal(check({ '.github/workflows/test.yml': job(`      - run: npm test\n        env:\n          T: ${leak}\n`) }).length, 1, leak);
+    const inherit = job('      - run: npm test\n').replace('    steps:', '    secrets: inherit\n    steps:');
+    assert.equal(check({ '.github/workflows/test.yml': inherit }).length, 1, 'secrets: inherit');
+  });
   it('fails on write permission or a deploy environment', () => {
     assert.equal(check({ '.github/workflows/guards.yml': `${job('      - run: npm ci\n')}    environment: production\npermissions:\n  issues: write\n` }).length, 2);
   });
