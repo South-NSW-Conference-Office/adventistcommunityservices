@@ -185,6 +185,27 @@ describe('dockerfile-uses-lock', () => {
   });
 });
 
+describe('no-credential-vars', () => {
+  const problems = (files) => run('no-credential-vars', makeGitRepo(files));
+
+  it('fails on a workflow that reads a key, token, secret or password from a variable', () => {
+    const found = problems({
+      '.github/workflows/deploy.yml': 'jobs:\n  deploy:\n    steps:\n      - with:\n          host: ${{ vars.VPS_HOST }}\n          key: ${{ vars.VPS_SSH_KEY }}\n          token: ${{ vars.deploy_token }}\n',
+    });
+    assert.deepEqual(found, [
+      '.github/workflows/deploy.yml:6 reads vars.VPS_SSH_KEY, and a variable is printed in the public run log',
+      '.github/workflows/deploy.yml:7 reads vars.deploy_token, and a variable is printed in the public run log',
+    ]);
+  });
+
+  it('passes plain settings and secrets', () => {
+    const found = problems({
+      '.github/workflows/deploy.yml': 'jobs:\n  deploy:\n    runs-on: ${{ vars.CI_RUNNER }}\n    steps:\n      - with:\n          key: ${{ secrets.VPS_SSH_KEY }}\n',
+    });
+    assert.deepEqual(found, []);
+  });
+});
+
 describe('no-inline-passwords', () => {
   const problems = (files) => run('no-inline-passwords', makeGitRepo(files));
   // Built from parts, so this file holds no password itself.
