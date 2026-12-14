@@ -166,6 +166,18 @@ function checkActionsPinned(root) {
   );
 }
 
+// GitHub masks secrets in run logs but prints variables as they are, and this repo is public.
+// The staging deploy read its server's SSH key from vars.VPS_SSH_KEY, so every run log showed it.
+const CREDENTIAL_VAR = new RegExp(String.raw`\bvars\.([\w-]*(?:${CREDENTIAL_NAME.source})[\w-]*)`, 'gi');
+
+function checkNoCredentialVars(root) {
+  return readWorkflows(root).flatMap(({ name, text }) =>
+    [...text.matchAll(CREDENTIAL_VAR)].map(
+      (hit) => `.github/workflows/${name}:${lineOf(text, hit.index)} reads vars.${hit[1]}, and a variable is printed in the public run log`
+    )
+  );
+}
+
 // Tracked files plus new ones git would add, so a check sees a file before its first commit.
 function repoFiles(root) {
   const result = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
@@ -271,6 +283,12 @@ export const CHECKS = [
     bug: 'A backend migration held the MongoDB Atlas user and password, in git and in every backend image.',
     fix: 'read the address from the environment, and change the password: git history and built images keep it',
     run: checkNoInlinePasswords,
+  },
+  {
+    name: 'no-credential-vars',
+    bug: 'The staging deploy read its server SSH key from a repository variable, which GitHub prints in plain text in every public run log.',
+    fix: 'keep a credential in a secret (secrets.NAME), which GitHub masks; a variable holds only plain settings',
+    run: checkNoCredentialVars,
   },
 ];
 

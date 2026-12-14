@@ -49,6 +49,7 @@ Vite + React + TypeScript. Every page is open to visitors; nobody signs in to re
 | Third-party actions are pinned to a commit, with the tag in a comment | `checks.mjs actions-pinned` |
 | The Dockerfile copies `package-lock.json` and installs with `npm ci` | `checks.mjs dockerfile-uses-lock` |
 | No tracked file holds a database or mail password | `checks.mjs no-inline-passwords` |
+| No workflow reads a credential from a variable (variables are printed in the public run log) | `checks.mjs no-credential-vars` |
 | The release bot merges only a release PR it opened, from this repo, whose head is on `staging` | `lint/release-to-main.test.mjs` |
 | `package-lock.json` matches `package.json` | `npm ci` in Guards, CI tests and the Dockerfile |
 | Types are sound | `npm run typecheck` |
