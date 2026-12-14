@@ -138,3 +138,25 @@ describe('production-from-main', () => {
     assert.deepEqual(problems(files), []);
   });
 });
+
+describe('actions-pinned', () => {
+  const steps = (...actions) => `jobs:\n  deploy:\n    steps:\n${actions.map((action) => `      - uses: ${action}\n`).join('')}`;
+  const problems = (text) => run('actions-pinned', makeRepo({ '.github/workflows/docker-deploy-staging.yml': text }));
+
+  it('fails on a third-party action used by tag', () => {
+    assert.deepEqual(problems(steps('actions/checkout@v4', 'appleboy/ssh-action@v1.0.3', 'docker/login-action@v3')), [
+      ".github/workflows/docker-deploy-staging.yml:5 runs appleboy/ssh-action@v1.0.3 by tag, so whoever moves the tag runs code with this job's token",
+      ".github/workflows/docker-deploy-staging.yml:6 runs docker/login-action@v3 by tag, so whoever moves the tag runs code with this job's token",
+    ]);
+  });
+  it("passes GitHub's own actions by tag, local actions, and third-party actions pinned to a commit", () => {
+    const pinned = steps(
+      'actions/checkout@v4',
+      'github/codeql-action/init@v3',
+      './.github/actions/setup',
+      'appleboy/ssh-action@029f5b4aeeeb58fdfe1410a5d17f967dacf36262 # v1.0.3',
+      `docker://alpine@sha256:${'a'.repeat(64)}`
+    );
+    assert.deepEqual(problems(pinned), []);
+  });
+});

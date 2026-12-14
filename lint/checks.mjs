@@ -151,6 +151,21 @@ function checkProductionFromMain(root) {
     );
 }
 
+const lineOf = (text, index) => text.slice(0, index).split('\n').length;
+
+// A third-party action runs with the job's token and secrets, and its owner can move a tag to new
+// code. Only GitHub's own actions may go by tag; every other one is pinned to a commit.
+const GITHUB_OWNED = /^(actions|github)\//;
+const PINNED = /@([0-9a-f]{40}|sha256:[0-9a-f]{64})$/;
+
+function checkActionsPinned(root) {
+  return readWorkflows(root).flatMap(({ name, text }) =>
+    [...text.matchAll(/^[ \t]*(?:-[ \t]*)?uses:[ \t]*['"]?([^\s'"#]+)/gm)]
+      .filter(([, action]) => !action.startsWith('./') && !GITHUB_OWNED.test(action) && !PINNED.test(action))
+      .map((hit) => `.github/workflows/${name}:${lineOf(text, hit.index)} runs ${hit[1]} by tag, so whoever moves the tag runs code with this job's token`)
+  );
+}
+
 export const CHECKS = [
   {
     name: 'spa-fallback',
@@ -187,6 +202,12 @@ export const CHECKS = [
     bug: '"Run workflow" on any branch published that branch as the live site\'s production image, which snswserver pulls within 2 minutes.',
     fix: "start the job's if: with github.ref == 'refs/heads/main', joined to any other condition with &&",
     run: checkProductionFromMain,
+  },
+  {
+    name: 'actions-pinned',
+    bug: 'The staging deploy handed its SSH key to appleboy/ssh-action@v1.0.3, a tag its owner can move to new code.',
+    fix: "pin the tag's full commit SHA and name the tag in a comment (uses: owner/action@<sha> # v1.2.3)",
+    run: checkActionsPinned,
   },
 ];
 
