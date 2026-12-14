@@ -160,3 +160,27 @@ describe('actions-pinned', () => {
     assert.deepEqual(problems(pinned), []);
   });
 });
+
+// Checks that read the file list need a git repo.
+function makeGitRepo(files) {
+  const root = makeRepo(files);
+  spawnSync('git', ['init', '-q'], { cwd: root });
+  return root;
+}
+
+describe('dockerfile-uses-lock', () => {
+  const problems = (text) => run('dockerfile-uses-lock', makeGitRepo({ Dockerfile: `FROM node:20-bullseye-slim AS build\nWORKDIR /app\n${text}` }));
+
+  it('fails on npm install, or on npm ci before the lock file is copied', () => {
+    assert.deepEqual(problems('COPY package.json ./\nRUN npm install --legacy-peer-deps\n'), [
+      'Dockerfile:4 installs with npm install, which ignores package-lock.json, so the image gets versions nothing tested',
+    ]);
+    assert.equal(problems('COPY package.json ./\nRUN npm ci\n').length, 1);
+    assert.equal(problems('COPY package.json package-lock.json ./\nRUN npm install -g npm@11 && \\\n    npm i --omit=dev\n').length, 1);
+  });
+  it('passes npm ci after the lock file is copied, and a global npm upgrade', () => {
+    assert.deepEqual(problems('COPY package.json package-lock.json ./\nRUN npm install -g npm@11 && npm ci --omit=dev\n'), []);
+    assert.deepEqual(problems('COPY package.json package-lock.json* ./\nRUN npm ci\n'), []);
+    assert.deepEqual(problems('COPY . .\nRUN npm ci && npm run build\n'), []);
+  });
+});

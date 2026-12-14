@@ -166,6 +166,39 @@ function checkActionsPinned(root) {
   );
 }
 
+// Tracked files plus new ones git would add, so a check sees a file before its first commit.
+function repoFiles(root) {
+  const result = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' });
+  if (result.status !== 0 || result.error) throw new Error(`git ls-files failed: ${result.error?.message ?? result.stderr.trim()}`);
+  return [...new Set(result.stdout.split('\0'))].filter((file) => file && existsSync(path.join(root, file)));
+}
+
+// npm install resolves versions afresh and ignores package-lock.json; npm ci installs exactly the lock.
+function checkDockerfileUsesLock(root) {
+  const problems = [];
+  for (const file of repoFiles(root).filter((name) => /(^|\/)Dockerfile[^/]*$|\.dockerfile$/i.test(name))) {
+    let lockCopied = false;
+    let inRun = false;
+    readFileSync(path.join(root, file), 'utf8')
+      .split(/\r?\n/)
+      .forEach((line, index) => {
+        if (/^\s*COPY\s+(?:--\S+\s+)*(?:.*\bpackage-lock\.json\b|\.\/?\s)/i.test(line)) lockCopied = true;
+        inRun = inRun || /^\s*RUN\s/i.test(line);
+        if (inRun) {
+          for (const command of line.split(/&&|\|\||;/)) {
+            if (/\bnpm\s+(install|i|add|update)\b/.test(command) && !/\s(-g|--global)\b/.test(command)) {
+              problems.push(`${file}:${index + 1} installs with npm install, which ignores package-lock.json, so the image gets versions nothing tested`);
+            } else if (/\bnpm\s+ci\b/.test(command) && !lockCopied) {
+              problems.push(`${file}:${index + 1} runs npm ci before package-lock.json is copied in`);
+            }
+          }
+        }
+        inRun = inRun && /\\\s*$/.test(line);
+      });
+  }
+  return problems;
+}
+
 export const CHECKS = [
   {
     name: 'spa-fallback',
@@ -208,6 +241,12 @@ export const CHECKS = [
     bug: 'The staging deploy handed its SSH key to appleboy/ssh-action@v1.0.3, a tag its owner can move to new code.',
     fix: "pin the tag's full commit SHA and name the tag in a comment (uses: owner/action@<sha> # v1.2.3)",
     run: checkActionsPinned,
+  },
+  {
+    name: 'dockerfile-uses-lock',
+    bug: 'The Dockerfile copied only package.json and ran npm install, so each production image of the live site got dependency versions nothing tested.',
+    fix: 'COPY package.json package-lock.json ./ and then RUN npm ci; npm install -g of a tool is fine',
+    run: checkDockerfileUsesLock,
   },
 ];
 
