@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { useTeamDetail } from '../hooks/useTeams';
 import { useServices } from '../hooks/useServices';
 import { ServiceRequestBanner } from '../components/ServiceRequestBanner';
+import { safeUrl } from '../utils/safeUrl';
 import type { Team, TeamChurch, TeamLeader } from '../types/team.types';
 import {
   getTeamCoverImage,
@@ -409,7 +410,7 @@ export function TeamDetails() {
                   </div>
                   {svc.phone && <span className="text-gray-400 text-xs">{svc.phone}</span>}
                 </div>
-                <a href={svc.url} target="_blank" rel="noopener noreferrer"
+                <a href={safeUrl(svc.url)} target="_blank" rel="noopener noreferrer"
                   className="text-gray-400 hover:text-[#F44314] transition-colors flex-shrink-0" title={`Visit ${svc.name}`}>
                   <ExternalLink className="w-4 h-4" />
                 </a>

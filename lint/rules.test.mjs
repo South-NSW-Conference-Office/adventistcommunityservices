@@ -165,3 +165,31 @@ tester.run('site-page-edits-via-auth', plugin.rules['site-page-edits-via-auth'],
     tsx("hasPermission('page_content.read');"),
   ],
 });
+
+// fix/owasp-links: a service website stored as "javascript:..." became a link that ran it.
+tester.run('links-use-safe-url', plugin.rules['links-use-safe-url'], {
+  invalid: [
+    {
+      ...tsx('const A = ({ website }) => <a href={website} target="_blank" rel="noopener noreferrer">{website}</a>;'),
+      errors: [{ messageId: 'useSafeUrl' }],
+    },
+    {
+      ...tsx("const A = ({ c }) => <a href={c.website.startsWith('http') ? c.website : `https://${c.website}`}>Website</a>;"),
+      errors: [{ messageId: 'useSafeUrl' }],
+    },
+    { ...tsx('const A = ({ mapSrc }) => <iframe src={mapSrc} title="Map" />;'), errors: [{ messageId: 'useSafeUrl' }] },
+    { ...tsx('const A = ({ base }) => <a href={`${base}/services`}>Services</a>;'), errors: [{ messageId: 'useSafeUrl' }] },
+    { ...tsx("const A = ({ url }) => <a href={url || '#'}>Open</a>;"), errors: [{ messageId: 'useSafeUrl' }] },
+    { ...tsx('const A = ({ url }) => <Button href={url}>Open</Button>;'), errors: [{ messageId: 'useSafeUrl' }] },
+  ],
+  valid: [
+    tsx('const A = ({ website }) => <a href={safeUrl(website)} target="_blank">{website}</a>;'),
+    tsx('const A = ({ mapSrc }) => <iframe src={safeUrl(mapSrc)} title="Map" />;'),
+    tsx('const A = ({ phone, email }) => <><a href={`tel:${phone}`}>{phone}</a><a href={`mailto:${email}`}>{email}</a></>;'),
+    tsx('const A = ({ q, t }) => <><a href={`https://www.google.com/maps/search/?api=1&query=${q}`}>Map</a><a href={`/services?type=${t}`}>More</a></>;'),
+    tsx('const A = () => <a href="/contact">Contact</a>;'),
+    tsx("const A = ({ url }) => <a href={url && safeUrl(url)}>Open</a>;"),
+    tsx("const A = ({ url }) => <a href={safeUrl(url) ?? '#'}>Open</a>;"),
+    tsx('const A = ({ imageUrl }) => <img src={imageUrl} alt="" />;'),
+  ],
+});

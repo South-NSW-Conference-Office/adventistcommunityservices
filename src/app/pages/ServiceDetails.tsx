@@ -7,6 +7,7 @@ import type { ServiceLocation, ServiceCapacity, ServiceScheduling } from '../typ
 import { getServiceImage, getServiceImagePosition, getServiceGallery } from '../constants/serviceImages';
 import { getServiceCoordinates } from '../constants/coordinateOverrides';
 import { joinPlace } from '../utils/place';
+import { safeUrl } from '../utils/safeUrl';
 
 const DEFAULT_SERVICE_IMAGE = 'https://images.unsplash.com/photo-1559027615-cd4628902d4a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -269,7 +270,7 @@ export function ServiceDetails() {
               {website && (
                 <div className="flex items-center gap-3">
                   <Globe className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                  <a href={website} target="_blank" rel="noopener noreferrer" className="text-[#F44314] text-sm hover:underline break-all">{website}</a>
+                  <a href={safeUrl(website)} target="_blank" rel="noopener noreferrer" className="text-[#F44314] text-sm hover:underline break-all">{website}</a>
                 </div>
               )}
 
@@ -296,7 +297,7 @@ export function ServiceDetails() {
                 min-height matters on mobile, where the columns stack and there is no
                 leftover height to grow into. */}
             <div className="rounded-xl overflow-hidden border border-gray-200 flex-1 min-h-[200px]">
-              <iframe src={mapSrc} className="w-full h-full border-0" loading="lazy" title={`Map - ${service.name}`} />
+              <iframe src={safeUrl(mapSrc)} className="w-full h-full border-0" loading="lazy" title={`Map - ${service.name}`} />
             </div>
           </div>
         </div>

@@ -4,6 +4,7 @@ import { Search, MapPin, UtensilsCrossed, Heart, Users, Clock, ExternalLink } fr
 import { API_BASE_URL } from '../services/config';
 import { getChurchImage, getChurchImagePosition } from '../constants/churchImages';
 import { joinPlace } from '../utils/place';
+import { safeUrl } from '../utils/safeUrl';
 
 // Rotating default images for communities that have no photo
 const DEFAULT_IMAGES = [
@@ -223,7 +224,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
             <div className="flex items-center gap-2">
               {/* Maps button — always shown */}
               <a
-                href={mapsUrl}
+                href={safeUrl(mapsUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={e => e.stopPropagation()}
@@ -237,7 +238,7 @@ function CommunityCard({ community, imageIndex }: CommunityCardProps): JSX.Eleme
               {/* Website button — only if URL available */}
               {community.website && (
                 <a
-                  href={community.website.startsWith('http') ? community.website : `https://${community.website}`}
+                  href={safeUrl(community.website.startsWith('http') ? community.website : `https://${community.website}`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={e => e.stopPropagation()}

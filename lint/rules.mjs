@@ -268,6 +268,64 @@ const sitePageEditsViaAuth = {
   },
 };
 
+// A template fixes the scheme when its text before the first ${...} starts with
+// a web address, an email, a call, or a path on this site.
+const FIXED_SAFE_START = /^(https?:\/\/|mailto:|tel:|[/#?])/i;
+
+// True when an href (or an iframe's src) can only be a URL the code chose the scheme of.
+function isSafeUrlValue(node) {
+  switch (node.type) {
+    case 'Literal':
+      return true;
+    case 'TemplateLiteral':
+      return node.expressions.length === 0 || FIXED_SAFE_START.test(node.quasis[0].value.cooked ?? '');
+    case 'Identifier':
+      return node.name === 'undefined';
+    case 'CallExpression':
+      return node.callee.type === 'Identifier' && node.callee.name === 'safeUrl';
+    case 'ConditionalExpression':
+      return isSafeUrlValue(node.consequent) && isSafeUrlValue(node.alternate);
+    case 'LogicalExpression':
+      // A falsy left side of && ('' or null) carries no scheme.
+      return (node.operator === '&&' || isSafeUrlValue(node.left)) && isSafeUrlValue(node.right);
+    case 'TSAsExpression':
+    case 'TSNonNullExpression':
+    case 'TSSatisfiesExpression':
+      return isSafeUrlValue(node.expression);
+    default:
+      return false;
+  }
+}
+
+const linksUseSafeUrl = {
+  meta: {
+    type: 'problem',
+    docs: {
+      description: 'An href, or an iframe src, built from data goes through safeUrl().',
+      url: 'fix: fix/owasp-links',
+    },
+    messages: {
+      useSafeUrl:
+        'Wrap this {{attr}} in safeUrl() from src/app/utils/safeUrl.ts. It gives the URL back only when it opens a web page, an email, a call or a path on this site, and undefined otherwise, so the page shows no link. A service website stored as "javascript:..." went straight into <a href={website}>, and a visitor\'s click ran the stored script where an editor\'s sign-in token sits (OWASP review 2026-12-14). A string, or a template whose fixed start sets the scheme (`tel:${phone}`, `https://...?q=${query}`, `/services/${id}`), needs no wrapper.',
+    },
+    schema: [],
+  },
+  create(context) {
+    return {
+      JSXAttribute(node) {
+        if (node.name.type !== 'JSXIdentifier') return;
+        const attr = node.name.name;
+        const element = node.parent.name;
+        const isIframeSrc = attr === 'src' && element.type === 'JSXIdentifier' && element.name === 'iframe';
+        if (attr !== 'href' && !isIframeSrc) return;
+        const value = node.value?.type === 'JSXExpressionContainer' ? node.value.expression : node.value;
+        if (!value || value.type === 'JSXEmptyExpression' || isSafeUrlValue(value)) return;
+        context.report({ node, messageId: 'useSafeUrl', data: { attr } });
+      },
+    };
+  },
+};
+
 const rules = {
   'env-from-config': envFromConfig,
   'public-calls-say-no-auth': publicCallsSayNoAuth,
@@ -276,6 +334,7 @@ const rules = {
   'no-jsx-comma-join': noJsxCommaJoin,
   'token-storage-follows-remember-me': tokenStorageFollowsRememberMe,
   'site-page-edits-via-auth': sitePageEditsViaAuth,
+  'links-use-safe-url': linksUseSafeUrl,
 };
 
 export const plugin = { meta: { name: 'eslint-plugin-acs', version: '1.0.0' }, rules };
