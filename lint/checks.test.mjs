@@ -184,3 +184,31 @@ describe('dockerfile-uses-lock', () => {
     assert.deepEqual(problems('COPY . .\nRUN npm ci && npm run build\n'), []);
   });
 });
+
+describe('no-inline-passwords', () => {
+  const problems = (files) => run('no-inline-passwords', makeGitRepo(files));
+  // Built from parts, so this file holds no password itself.
+  const address = (scheme, user, password, host) => `${scheme}://${user}:${password}@${host}`;
+
+  it('fails on a connection string with its password inline, and never prints the password', () => {
+    const found = problems({
+      'migrations/x.js': `const MONGO_URI = process.env.MONGO_URI ||\n  '${address('mongodb+srv', 'admin', 's3cretPass', 'cluster0.example.net/db')}';\n`,
+      'config/queue.js': `module.exports = { url: '${address('amqps', 'worker', 'hunter2', 'mq.example.net')}' };\n`,
+      'docs/cache.md': `REDIS_URL=${address('redis', '', 'topsecret', 'cache:6379')}\nDATABASE_URL=${address('postgresql', 'app', 'pw123', 'db/app')}\n`,
+    });
+    assert.deepEqual(found, [
+      'config/queue.js:1 holds the password of a amqps:// address',
+      'docs/cache.md:1 holds the password of a redis:// address',
+      'docs/cache.md:2 holds the password of a postgresql:// address',
+      'migrations/x.js:2 holds the password of a mongodb+srv:// address',
+    ]);
+  });
+  it('passes placeholders and addresses read from the environment', () => {
+    const found = problems({
+      'deploy/env.example': `MONGO_URI=${address('mongodb', 'adminbem', 'CHANGEME', 'host:27017/db')}\nREDIS_URL=redis://cache:6379\n`,
+      'README.md': `MONGO_URI=${address('mongodb', 'acs_app', '<password>', '10.0.0.3:27017/db')}\n`,
+      'src/app/services/db.ts': 'const uri = process.env.MONGO_URI;\nconst built = `mongodb://${user}:${password}@db`;\n',
+    });
+    assert.deepEqual(found, []);
+  });
+});
