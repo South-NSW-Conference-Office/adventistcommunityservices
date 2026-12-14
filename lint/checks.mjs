@@ -111,6 +111,46 @@ function checkCiRunnerSafe(root) {
   return problems;
 }
 
+// Each job's name, line and `if:`, read from the two-space `jobs:` block these workflows use.
+function jobsOf(text) {
+  const lines = text.split(/\r?\n/);
+  const jobs = [];
+  let inJobs = false;
+  lines.forEach((line, index) => {
+    if (/^\S/.test(line)) inJobs = /^jobs:/.test(line);
+    const job = inJobs && line.match(/^ {2}([\w-]+):/);
+    if (job) jobs.push({ name: job[1], line: index + 1, condition: '' });
+    const condition = inJobs && jobs.length > 0 && line.match(/^ {4}if:\s*(.*)$/);
+    if (!condition) return;
+    let text = condition[1];
+    for (let next = index + 1; /^ {6,}\S/.test(lines[next] ?? ''); next++) text += ` ${lines[next].trim()}`;
+    jobs.at(-1).condition = text.replace(/^[>|][-+]?\s*/, '');
+  });
+  return jobs;
+}
+
+// "Run workflow" starts a workflow from any branch, so a job that publishes or deploys production
+// must check the branch itself: github.ref == 'refs/heads/main', joined to the rest by && only.
+const MAIN_ONLY = "github.ref == 'refs/heads/main'";
+function isMainOnly(condition) {
+  let top = condition.replace(/^\$\{\{|\}\}$/g, '').replace(/\s+/g, ' ').trim();
+  while (/\([^()]*\)/.test(top)) top = top.replace(/\([^()]*\)/g, 'x');
+  return (top === MAIN_ONLY || top.startsWith(`${MAIN_ONLY} &&`)) && !top.includes('||');
+}
+
+const onBlock = (text) => text.match(/^on:.*(?:\r?\n(?:[ \t].*|[ \t]*(?=\r?\n)))*/m)?.[0] ?? '';
+const publishesProduction = ({ name, text }) => name === 'release.yml' || (name.includes('deploy') && /\bmain\b/.test(onBlock(text)));
+
+function checkProductionFromMain(root) {
+  return readWorkflows(root)
+    .filter(publishesProduction)
+    .flatMap(({ name, text }) =>
+      jobsOf(text)
+        .filter((job) => !isMainOnly(job.condition))
+        .map((job) => `.github/workflows/${name}:${job.line} job ${job.name} runs from whatever branch "Run workflow" picks, and publishes or deploys production`)
+    );
+}
+
 export const CHECKS = [
   {
     name: 'spa-fallback',
@@ -141,6 +181,12 @@ export const CHECKS = [
     bug: 'guards.yml and test.yml can run PR code on morpheus through CI_RUNNER.',
     fix: 'keep secrets (in any syntax), credential variables, environments and write access in workflows that run on ubuntu-latest; use cache: ${{ !vars.CI_RUNNER && \'npm\' || \'\' }}',
     run: checkCiRunnerSafe,
+  },
+  {
+    name: 'production-from-main',
+    bug: '"Run workflow" on any branch published that branch as the live site\'s production image, which snswserver pulls within 2 minutes.',
+    fix: "start the job's if: with github.ref == 'refs/heads/main', joined to any other condition with &&",
+    run: checkProductionFromMain,
   },
 ];
 
