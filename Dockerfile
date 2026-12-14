@@ -3,8 +3,9 @@
 
 FROM node:20-bullseye-slim AS build
 WORKDIR /app
-COPY package.json ./
-RUN npm install --legacy-peer-deps
+COPY package.json package-lock.json ./
+# Exactly the versions in package-lock.json, which CI installs and tests the same way.
+RUN npm ci
 ARG VITE_API_URL
 ENV VITE_API_URL=$VITE_API_URL
 COPY . .

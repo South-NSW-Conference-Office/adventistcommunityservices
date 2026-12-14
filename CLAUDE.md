@@ -44,8 +44,13 @@ Vite + React + TypeScript. Every page is open to visitors; nobody signs in to re
 | Deep links like /fellowship load, not 404 | `checks.mjs spa-fallback` |
 | `.gitignore` never hides test files | `checks.mjs tests-tracked` |
 | A deploy is never cancelled halfway by the next merge | `checks.mjs deploy-never-cancels` |
-| CI on morpheus holds no secrets or write access | `checks.mjs ci-runner-safe` |
-| `package-lock.json` matches `package.json` | `npm ci` in Guards and CI tests |
+| CI on morpheus holds no secrets (in any syntax), credential variables or write access | `checks.mjs ci-runner-safe` |
+| A job that publishes or deploys production runs only from `main` | `checks.mjs production-from-main` |
+| Third-party actions are pinned to a commit, with the tag in a comment | `checks.mjs actions-pinned` |
+| The Dockerfile copies `package-lock.json` and installs with `npm ci` | `checks.mjs dockerfile-uses-lock` |
+| No tracked file holds a database or mail password | `checks.mjs no-inline-passwords` |
+| The release bot merges only a release PR it opened, from this repo, whose head is on `staging` | `lint/release-to-main.test.mjs` |
+| `package-lock.json` matches `package.json` | `npm ci` in Guards, CI tests and the Dockerfile |
 | Types are sound | `npm run typecheck` |
 | The rules and checks themselves work | `npm run test:guards` (`lint/*.test.mjs`) |
 

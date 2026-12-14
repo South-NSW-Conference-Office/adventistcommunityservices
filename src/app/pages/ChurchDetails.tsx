@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useChurchDetail } from '../hooks/useChurches';
 import { getChurchCoordinates, type LocalCoordinates } from '../constants/coordinateOverrides';
+import { safeUrl } from '../utils/safeUrl';
 import {
   getChurchImage,
   getChurchImagePosition,
@@ -496,7 +497,7 @@ export function ChurchDetails(): JSX.Element {
             )}
             {directionsUrl && (
               <a
-                href={directionsUrl}
+                href={safeUrl(directionsUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-gray-100 text-[#1F2937] px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-200 transition-colors"
@@ -507,7 +508,7 @@ export function ChurchDetails(): JSX.Element {
             )}
             {website && (
               <a
-                href={getWebsiteUrl(website)}
+                href={safeUrl(getWebsiteUrl(website))}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-gray-100 text-[#1F2937] px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-200 transition-colors"
@@ -705,7 +706,7 @@ export function ChurchDetails(): JSX.Element {
                     <div>
                       <p className="text-xs font-medium uppercase tracking-wider text-gray-400 mb-1">Website</p>
                       <a
-                        href={getWebsiteUrl(website)}
+                        href={safeUrl(getWebsiteUrl(website))}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="text-[#F44314] text-sm font-medium hover:underline break-all flex items-center gap-1"
@@ -759,7 +760,7 @@ export function ChurchDetails(): JSX.Element {
                         className="w-full h-full border-0"
                         loading="lazy"
                         referrerPolicy="no-referrer-when-downgrade"
-                        src={mapEmbedUrl}
+                        src={safeUrl(mapEmbedUrl)}
                       />
                     ) : (
                       <div className="h-full bg-[#F8FAFC] flex flex-col items-center justify-center text-center px-6">
@@ -775,7 +776,7 @@ export function ChurchDetails(): JSX.Element {
                   </div>
                   {directionsUrl && (
                     <a
-                      href={directionsUrl}
+                      href={safeUrl(directionsUrl)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="flex items-center justify-between p-4 bg-[#1F2937] group hover:bg-[#111827] transition-colors"
@@ -818,7 +819,7 @@ export function ChurchDetails(): JSX.Element {
             )}
             {directionsUrl && (
               <a
-                href={directionsUrl}
+                href={safeUrl(directionsUrl)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-2 bg-gray-100 text-[#1F2937] px-6 py-3 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
