@@ -90,11 +90,37 @@ function readStagingChecks(repository, sha) {
   return readChecks(runs.map((check) => ({ name: check.name, status: check.status, conclusion: check.conclusion, startedAt: check.started_at })), STAGING_CHECKS);
 }
 
-function readOpenRelease(repository) {
-  const pulls = getJson(["pr", "list", "-R", repository, "--base", "main", "--state", "open", "--json", "number,headRefName,headRefOid,statusCheckRollup"]);
-  const pull = pulls.find((candidate) => candidate.headRefName.startsWith("release/"));
-  if (!pull) return null;
-  return { number: pull.number, headSha: pull.headRefOid, checks: readChecks(pull.statusCheckRollup, RELEASE_CHECKS) };
+function isAncestor(sha, ref, repo) {
+  try {
+    run("git", ["merge-base", "--is-ancestor", sha, ref], { cwd: repo });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * The release PR this script opened, if one is open. Anyone can open a PR into main from a
+ * branch named release/..., and auto-merge with RELEASE_TOKEN would send it to production on
+ * its own checks, so only a PR opened with this token, from this repo, whose head is a staging
+ * commit counts. Every other release/ PR is left alone.
+ */
+function readOpenRelease(repository, repo, login) {
+  const pulls = getJson(["pr", "list", "-R", repository, "--base", "main", "--state", "open", "--json", "number,headRefName,headRefOid,isCrossRepository,author,statusCheckRollup"]);
+  const refusal = (pull) => {
+    if (pull.author?.login !== login) return `it was opened by ${pull.author?.login}, not ${login}`;
+    if (pull.isCrossRepository) return "its branch is in a fork";
+    if (!isAncestor(pull.headRefOid, "origin/staging", repo)) return `its head ${pull.headRefOid.slice(0, 8)} is not on staging`;
+    return null;
+  };
+  let release = null;
+  for (const pull of pulls.filter((candidate) => candidate.headRefName.startsWith("release/"))) {
+    const reason = refusal(pull);
+    if (reason) console.log(`leaving PR #${pull.number} alone: ${reason}`);
+    else release ??= pull;
+  }
+  if (!release) return null;
+  return { number: release.number, headSha: release.headRefOid, checks: readChecks(release.statusCheckRollup, RELEASE_CHECKS) };
 }
 
 function listChanges(range) {
@@ -134,13 +160,9 @@ function main() {
   const repository = process.env.GH_REPO || run("gh", ["repo", "view", "--json", "nameWithOwner", "--jq", ".nameWithOwner"], { cwd: repo });
   run("git", ["fetch", "--quiet", "origin", "main", "staging"], { cwd: repo });
   const stagingSha = run("git", ["rev-parse", "origin/staging"], { cwd: repo });
-  let stagingOnMain = true;
-  try {
-    run("git", ["merge-base", "--is-ancestor", stagingSha, "origin/main"], { cwd: repo });
-  } catch {
-    stagingOnMain = false;
-  }
-  const state = { stagingSha, stagingOnMain, stagingChecks: readStagingChecks(repository, stagingSha), openRelease: readOpenRelease(repository) };
+  const stagingOnMain = isAncestor(stagingSha, "origin/main", repo);
+  const login = run("gh", ["api", "user", "--jq", ".login"]);
+  const state = { stagingSha, stagingOnMain, stagingChecks: readStagingChecks(repository, stagingSha), openRelease: readOpenRelease(repository, repo, login) };
   const decision = decideRelease(state);
   console.log(`${repository}: staging ${stagingSha.slice(0, 8)}, "CI tests" ${state.stagingChecks}, open release ${state.openRelease ? `#${state.openRelease.number} (${state.openRelease.checks})` : "none"}`);
   console.log(`decision: ${decision.action}: ${decision.reason}`);
